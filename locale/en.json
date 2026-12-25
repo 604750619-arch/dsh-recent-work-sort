@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Recent work sort",
+    "description": "Adds Recent work to the workspace sidebar. Orders sessions and workspaces by the first step of a turn."
+  }
+}

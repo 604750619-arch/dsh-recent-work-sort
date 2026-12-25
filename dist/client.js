@@ -1,0 +1,4840 @@
+window.__ModuleLoader__.load({
+  id: "dsh-recent-work-sort",
+  factory(require) {
+    const module = { exports: {} };
+    const exports = module.exports;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all2) => {
+  for (var name in all2)
+    __defProp(target, name, { get: all2[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/client.tsx
+var client_exports = {};
+__export(client_exports, {
+  apply: () => apply,
+  inject: () => inject
+});
+module.exports = __toCommonJS(client_exports);
+var import_react5 = require("react");
+
+// src/sidebar-adapter.mjs
+var sidebarSlot = "sidebar.workspaces";
+var officialModule = "@deepseek-ai/dsh-client-ui-workspace";
+var childSlots = [
+  "sidebar.workspaces.directoryFlow",
+  "sidebar.workspaces.session.row.action",
+  "sidebar.session.row.leading",
+  "sidebar.session.row.trailing",
+  "sidebar.session.row.hover"
+];
+function isCompatible(entry) {
+  if (entry?.module !== officialModule || (entry.options.priority ?? 0) !== 0) return false;
+  if (!entry.store || entry.locale !== "workspace" || typeof entry.inject !== "function") return false;
+  if (!childSlots.every((key) => Object.hasOwn(entry.children ?? {}, key))) return false;
+  const component = Object.getOwnPropertyDescriptor(entry, "component");
+  if (!component?.writable || component.value?.name !== "WorkspaceBrowser") return false;
+  const source = Function.prototype.toString.call(component.value);
+  return source.includes("data-sidebar-workspace-header") && source.includes("const baseOrder=orderBy===") && !source.includes("orderSessionsByWork") && !source.includes("workOrder");
+}
+function invalidate(slots) {
+  const priority = Math.max(0, ...slots.entries(sidebarSlot).map((entry) => entry.options.priority ?? 0)) + 1;
+  const dispose = slots.register({ name: sidebarSlot, priority }, () => null);
+  dispose();
+}
+function attachSidebar(slots, decorate) {
+  let attached;
+  const restore = (notify = true) => {
+    if (!attached) return;
+    const { entry, official, decorated } = attached;
+    attached = void 0;
+    if (entry.component !== decorated) return;
+    entry.component = official;
+    if (notify && slots.entries(sidebarSlot).includes(entry)) invalidate(slots);
+  };
+  const refresh = () => {
+    const entries = slots.entries(sidebarSlot);
+    if (attached && entries.length === 1 && entries[0] === attached.entry) return;
+    restore(false);
+    const [entry] = entries;
+    if (entries.length !== 1 || slots.entriesOfSlot(sidebarSlot)[0] !== entry || !isCompatible(entry)) return;
+    const official = entry.component;
+    const decorated = decorate(official);
+    attached = { entry, official, decorated };
+    entry.component = decorated;
+    try {
+      invalidate(slots);
+    } catch (error) {
+      restore(false);
+      throw error;
+    }
+  };
+  const unsubscribe = slots.subscribe(sidebarSlot, refresh);
+  try {
+    refresh();
+  } catch (error) {
+    unsubscribe();
+    restore(false);
+    throw error;
+  }
+  return () => {
+    unsubscribe();
+    restore();
+  };
+}
+
+// src/host-readiness.mjs
+var packageName = "dsh-recent-work-sort";
+function watchHostReady(ctx, activate) {
+  let generation = 0;
+  let deactivate;
+  let disposed = false;
+  function stop() {
+    const cleanup2 = deactivate;
+    deactivate = void 0;
+    cleanup2?.();
+  }
+  async function refresh() {
+    const requested = ++generation;
+    let ready = false;
+    try {
+      const result = await ctx.remote.pluginInventory.list();
+      if (result.ok) {
+        const ownRows = result.value.entries.filter((row) => row.moduleName === packageName);
+        ready = ownRows.length === 1 && ownRows[0].enabled && ownRows[0].fiberPhase === "active";
+      }
+    } catch {
+    }
+    if (disposed || requested !== generation) return;
+    if (!ready) stop();
+    else if (!deactivate) {
+      try {
+        deactivate = activate();
+      } catch (error) {
+        console.warn("Recent work sort: the built-in sidebar was retained", error);
+      }
+    }
+  }
+  const unsubscribeInventory = ctx.remote.$on("plugin-manager/changed", refresh);
+  const unsubscribeConnection = ctx.on("connection/reset", refresh);
+  void refresh();
+  return () => {
+    disposed = true;
+    unsubscribeConnection();
+    unsubscribeInventory();
+    stop();
+  };
+}
+
+// src/vendor/workspace/rows/WorkspaceBrowser.tsx
+var import_react4 = require("react");
+
+// node_modules/clsx/dist/clsx.mjs
+function r(e) {
+  var t, f, n = "";
+  if ("string" == typeof e || "number" == typeof e) n += e;
+  else if ("object" == typeof e) if (Array.isArray(e)) {
+    var o = e.length;
+    for (t = 0; t < o; t++) e[t] && (f = r(e[t])) && (n && (n += " "), n += f);
+  } else for (f in e) e[f] && (n && (n += " "), n += f);
+  return n;
+}
+function clsx() {
+  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++) (e = arguments[f]) && (t = r(e)) && (n && (n += " "), n += t);
+  return n;
+}
+var clsx_default = clsx;
+
+// src/vendor/workspace/rows/WorkspaceDialogs.tsx
+var import_react = require("react");
+var import_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
+
+// src/vendor/workspace/rows/WorkspaceBrowser.module.css
+var WorkspaceBrowser_default = {
+  root: "WorkspaceBrowser_root",
+  rail: "WorkspaceBrowser_rail",
+  searchExpanded: "WorkspaceBrowser_searchExpanded",
+  iconButton: "WorkspaceBrowser_iconButton",
+  searchButton: "WorkspaceBrowser_searchButton",
+  clearButton: "WorkspaceBrowser_clearButton",
+  viewOptionsMenu: "WorkspaceBrowser_viewOptionsMenu",
+  sectionHeader: "WorkspaceBrowser_sectionHeader",
+  searchSpacingMotion: "WorkspaceBrowser_searchSpacingMotion",
+  sectionLabel: "WorkspaceBrowser_sectionLabel",
+  sectionLabelHidden: "WorkspaceBrowser_sectionLabelHidden",
+  searchSlot: "WorkspaceBrowser_searchSlot",
+  searchSlotExpanded: "WorkspaceBrowser_searchSlotExpanded",
+  headerActions: "WorkspaceBrowser_headerActions",
+  headerActionsHidden: "WorkspaceBrowser_headerActionsHidden",
+  search: "WorkspaceBrowser_search",
+  wide: "WorkspaceBrowser_wide",
+  searchInput: "WorkspaceBrowser_searchInput",
+  listArea: "WorkspaceBrowser_listArea",
+  treeBody: "WorkspaceBrowser_treeBody",
+  "wide-in": "WorkspaceBrowser_wide-in",
+  list: "WorkspaceBrowser_list",
+  flatList: "WorkspaceBrowser_flatList",
+  searchTree: "WorkspaceBrowser_searchTree",
+  groupSection: "WorkspaceBrowser_groupSection",
+  searchStatus: "WorkspaceBrowser_searchStatus",
+  skeletonRow: "WorkspaceBrowser_skeletonRow",
+  skeletonDot: "WorkspaceBrowser_skeletonDot",
+  skeletonBars: "WorkspaceBrowser_skeletonBars",
+  skeletonBar: "WorkspaceBrowser_skeletonBar",
+  "search-skeleton": "WorkspaceBrowser_search-skeleton",
+  skeletonBarWide: "WorkspaceBrowser_skeletonBarWide",
+  listTopDropIndicator: "WorkspaceBrowser_listTopDropIndicator",
+  workspaceDropBefore: "WorkspaceBrowser_workspaceDropBefore",
+  workspaceDropAfter: "WorkspaceBrowser_workspaceDropAfter",
+  listTopDropActive: "WorkspaceBrowser_listTopDropActive",
+  sessionOverflowButton: "WorkspaceBrowser_sessionOverflowButton",
+  empty: "WorkspaceBrowser_empty",
+  emptyState: "WorkspaceBrowser_emptyState",
+  emptyAction: "WorkspaceBrowser_emptyAction",
+  renameInput: "WorkspaceBrowser_renameInput",
+  renameError: "WorkspaceBrowser_renameError",
+  deleteAction: "WorkspaceBrowser_deleteAction",
+  deleteStatus: "WorkspaceBrowser_deleteStatus",
+  archiveActivity: "WorkspaceBrowser_archiveActivity"
+};
+
+// src/vendor/workspace/rows/WorkspaceDialogs.tsx
+var import_jsx_runtime = require("react/jsx-runtime");
+function WorkspaceDialogs({ request, workspaces, renameWorkspace, deleteWorkspace, settleWorkspaceAction, t }) {
+  const composingRef = (0, import_react.useRef)(false);
+  const renameTarget = request.action === "rename" ? request : null;
+  const [renameDraft, setRenameDraft] = (0, import_react.useState)(request.displayTitle);
+  const [renaming, setRenaming] = (0, import_react.useState)(false);
+  const [renameError, setRenameError] = (0, import_react.useState)(null);
+  const renameTrimmed = renameDraft.trim();
+  const renameDuplicate = renameTarget !== null && renameTrimmed !== "" && workspaces.some((w) => w.workspaceId !== renameTarget.workspaceId && w.title === renameTrimmed);
+  const renameBlocked = renaming || renameTrimmed === "" || renameTarget === null || renameTrimmed === renameTarget.storedTitle || renameDuplicate;
+  const closeRename = (0, import_react.useCallback)(() => {
+    if (renaming) return;
+    settleWorkspaceAction();
+    setRenameError(null);
+  }, [renaming, settleWorkspaceAction]);
+  const confirmRename = (0, import_react.useCallback)(() => {
+    if (renameBlocked) return;
+    setRenaming(true);
+    setRenameError(null);
+    renameWorkspace(renameTarget.workspaceId, renameTrimmed).then(() => {
+      setRenaming(false);
+      settleWorkspaceAction();
+    }).catch((reason) => {
+      setRenaming(false);
+      setRenameError(reason instanceof Error ? reason.message : String(reason));
+    });
+  }, [renameBlocked, renameTarget, renameTrimmed, renameWorkspace, settleWorkspaceAction]);
+  const deleteTarget = request.action === "delete" ? request : null;
+  const [deleting, setDeleting] = (0, import_react.useState)(false);
+  const [deleteCommittedId, setDeleteCommittedId] = (0, import_react.useState)(null);
+  const [deleteError, setDeleteError] = (0, import_react.useState)(null);
+  (0, import_react.useEffect)(() => {
+    if (deleteCommittedId === null || workspaces.some((workspace) => workspace.workspaceId === deleteCommittedId)) return;
+    setDeleting(false);
+    setDeleteCommittedId(null);
+    settleWorkspaceAction();
+  }, [deleteCommittedId, workspaces, settleWorkspaceAction]);
+  const closeDelete = (0, import_react.useCallback)(() => {
+    if (deleting) return;
+    settleWorkspaceAction();
+    setDeleteError(null);
+  }, [deleting, settleWorkspaceAction]);
+  const confirmDelete = (0, import_react.useCallback)(() => {
+    if (deleting || deleteTarget === null) return;
+    setDeleting(true);
+    setDeleteCommittedId(null);
+    setDeleteError(null);
+    deleteWorkspace(deleteTarget.workspaceId).then(() => {
+      setDeleteCommittedId(deleteTarget.workspaceId);
+    }).catch((reason) => {
+      setDeleting(false);
+      setDeleteError(reason instanceof Error ? reason.message : String(reason));
+    });
+  }, [deleteTarget, deleteWorkspace, deleting]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+      import_client.Modal,
+      {
+        open: renameTarget !== null,
+        onClose: closeRename,
+        closeLabel: t("close"),
+        title: t("rename.workspace.title"),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "outline", disabled: renaming, onClick: closeRename, children: t("cancel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "primary", disabled: renameBlocked, onClick: confirmRename, children: t("rename") })
+        ] }),
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "input",
+            {
+              className: WorkspaceBrowser_default.renameInput,
+              value: renameDraft,
+              "aria-label": t("field.workspaceName"),
+              "data-modal-autofocus": true,
+              disabled: renaming,
+              onFocus: (e) => {
+                e.target.select();
+              },
+              onChange: (e) => {
+                setRenameDraft(e.target.value);
+                setRenameError(null);
+              },
+              onCompositionStart: () => {
+                composingRef.current = true;
+              },
+              onCompositionEnd: () => {
+                composingRef.current = false;
+              },
+              onKeyDown: (e) => {
+                if (e.key === "Enter" && !composingRef.current) {
+                  e.preventDefault();
+                  confirmRename();
+                }
+              }
+            }
+          ),
+          renameDuplicate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: t("conflict.named", { name: renameTrimmed }) }),
+          renameError !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: renameError })
+        ]
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+      import_client.Modal,
+      {
+        open: deleteTarget !== null,
+        onClose: closeDelete,
+        closeLabel: t("close"),
+        title: t("delete.workspace"),
+        ...deleteTarget === null ? {} : { description: t("delete.desc", { name: deleteTarget.displayTitle }) },
+        footer: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "outline", disabled: deleting, onClick: closeDelete, children: t("cancel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            import_client.Button,
+            {
+              variant: "outline",
+              className: WorkspaceBrowser_default.deleteAction,
+              disabled: deleting,
+              onClick: confirmDelete,
+              children: t("delete.workspace")
+            }
+          )
+        ] }),
+        children: [
+          deleting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.deleteStatus, role: "status", children: t("delete.pending") }),
+          deleteError !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: deleteError })
+        ]
+      }
+    )
+  ] });
+}
+
+// src/vendor/workspace/rows/WorkspaceBrowser.tsx
+var import_client4 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+
+// src/vendor/dsh-api-workspace-controller/default-workspace.ts
+var DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
+function workspaceDisplayTitle(title, localizedDefault) {
+  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title;
+}
+
+// src/vendor/dsh-api-session-controller/client/sessions/directories.ts
+function projectedString(values, key) {
+  if (values === void 0) return void 0;
+  const value = Reflect.get(values, key);
+  return typeof value === "string" ? value : void 0;
+}
+function selectSessionDirectory(state, sessionId) {
+  return projectedString(state.projectionsBySession[sessionId]?.values, "workingDirectory") ?? projectedString(state.byId[sessionId]?.projectionValues, "workingDirectory") ?? state.byId[sessionId]?.cwd;
+}
+
+// node_modules/fuzzysort/fuzzysort.js
+function single(search, target) {
+  if (!search || !target) return null;
+  let query = getQuery(search);
+  if (!isPrepared(target)) target = getPrepared(target);
+  if ((query.bitflags & target._bitflags) !== query.bitflags) return null;
+  let result = !query.hasSpace && query.lowerCodes.length === 2 ? algorithm2(query, target) : algorithm(query, target);
+  return result && materialize(result);
+}
+function go(search, targets, options) {
+  if (targets instanceof SnapshotTargets) return goSnapshot(search, targets, options);
+  let key = options?.key;
+  let keys = !key && options?.keys;
+  let firstTarget = targets[0];
+  if (!key && !keys && typeof firstTarget === "object" && firstTarget !== null && !isPrepared(firstTarget)) {
+    throw new Error("fuzzysort: key or keys is required when searching object targets");
+  }
+  if (!search) return all(targets, options);
+  let query = getQuery(search);
+  if (keys) return goKeys(query, targets, options);
+  let searchBitflags = query.bitflags;
+  let twoChar = !query.hasSpace && query.lowerCodes.length === 2;
+  let threshold = denormalizeScore(options?.threshold ?? 0.5);
+  let limit = getLimit(options);
+  let scoreFn = options?.scoreFn;
+  let resultCount = 0;
+  let limited = 0;
+  let getter = key && makeGetter(key);
+  for (let i = 0; i < targets.length; i++) {
+    let obj = targets[i];
+    let target = key ? getter === null ? obj[key] : getter(obj) : obj;
+    if (!target) continue;
+    if (!isPrepared(target)) target = getPrepared(target);
+    if ((searchBitflags & target._bitflags) !== searchBitflags) continue;
+    let result = twoChar ? algorithm2(query, target) : algorithm(query, target);
+    if (result === null) continue;
+    let resultScore = result._score;
+    if (scoreFn) {
+      result = materialize(result, key ? obj : void 0);
+      resultScore = scoreFn(result);
+      if (!resultScore) continue;
+      result._score = resultScore = denormalizeScore(resultScore);
+    }
+    if (resultScore < threshold) continue;
+    let room = resultCount < limit;
+    if (room) resultCount++;
+    else {
+      limited++;
+      if (resultScore <= heap.peek()._score) continue;
+    }
+    if (!scoreFn) result = materialize(result, key ? obj : void 0);
+    room ? heap.add(result) : heap.replaceTop(result);
+  }
+  return finishResults(resultCount, limited);
+}
+function highlight(result, open = "<b>", close = "</b>", threshold = 0.5) {
+  let callback = typeof open === "function" ? open : null;
+  let target = result.target;
+  if (result._bestKeyScore !== void 0 && normalizeScore(result._score) < normalizeScore(result._bestKeyScore) * threshold) return callback ? [target] : target;
+  let raw = result._indexes;
+  let indexes = raw === void 0 ? result.indexes : raw.slice(0, raw.len ?? raw.length).sort((a, b) => a - b);
+  if (!indexes.length) return callback ? [target] : target;
+  let output = callback ? [] : "";
+  let lastIndex = 0;
+  let matchI = 0;
+  for (let i = 0; i < indexes.length; ) {
+    let start = indexes[i++];
+    let end = start + 1;
+    while (indexes[i] === end) {
+      i++;
+      end++;
+    }
+    let before = target.slice(lastIndex, start);
+    let match = target.slice(start, end);
+    if (callback) output.push(before, callback(match, matchI++));
+    else output += before + open + match + close;
+    lastIndex = end;
+  }
+  if (callback) output.push(target.slice(lastIndex));
+  else output += target.slice(lastIndex);
+  return output;
+}
+function score(result) {
+  let value = result.score;
+  return value === void 0 ? normalizeScore(result._score) : value;
+}
+function remap(mappings) {
+  for (let char in mappings) {
+    remappings[char] = mappings[char];
+    if (char.charCodeAt(0) < 128) customAsciiRemappings = true;
+  }
+  cleanup();
+}
+function prepare(target) {
+  return prepTarget(target);
+}
+function snapshot(targets, options) {
+  return new SnapshotTargets(targets, options);
+}
+function cleanup() {
+  targetCache.clear();
+  searchCache.clear();
+  heap.clear();
+  simpleMatch = [];
+  strictMatch = [];
+  seen = [];
+  seenAt = [];
+  changes = [];
+  partials = [];
+  spaceScores = [];
+  partIndexes = [];
+  winnerIndexes = [];
+  winnerScores = [];
+  winnerKeys = [];
+  keyTargets = [];
+  keyResults = [];
+  candidateBitOffsets = [];
+  seenGeneration = 0;
+}
+function goSnapshotValues(search, snapshot2, options, singleChar) {
+  let targets = snapshot2._targets;
+  let objects = snapshot2._objects;
+  let threshold = denormalizeScore(options?.threshold ?? 0.5);
+  let limit = getLimit(options);
+  let scoreFn = options?.scoreFn;
+  let searchLen = search.lowerCodes.length;
+  let shortSearch = !search.hasSpace && searchLen <= 3;
+  let twoChar = !search.hasSpace && searchLen === 2;
+  let rows = snapshot2._candidateRows;
+  let rowsLength = snapshot2._candidateLength;
+  let matchedRows = snapshot2._rows;
+  let matchedCount = 0;
+  let resultCount = 0;
+  let limited = 0;
+  for (let n = 0; n < rowsLength; n++) {
+    let i = rows === null ? n : rows[n];
+    let target = targets[i];
+    if (target === noTarget || (search.bitflags & target._bitflags) !== search.bitflags) continue;
+    let targetShort = shortSearch && target.target.length < 65535;
+    let cutoff = !scoreFn && threshold === -INF && resultCount >= limit ? heap.peek()._score : -INF;
+    let result;
+    if (singleChar && targetShort) result = algorithm1(search, target, snapshot2._first, i);
+    else if (twoChar && targetShort) {
+      let start = snapshot2._offsets[i];
+      let end = snapshot2._offsets[i + 1];
+      result = algorithm2(search, target, snapshot2._beginnings, start, end, cutoff);
+    } else if (twoChar) result = algorithm2(search, target, null, 0, 0, cutoff);
+    else if (targetShort) {
+      let start = snapshot2._offsets[i];
+      let end = snapshot2._offsets[i + 1];
+      result = algorithm(search, target, false, false, false, true, snapshot2._beginnings, start, end, cutoff);
+    } else result = algorithm(search, target, false, false, false, true, null, 0, 0, cutoff);
+    if (result === null) continue;
+    matchedRows[matchedCount++] = i;
+    if (result === prunedMatch) {
+      limited++;
+      continue;
+    }
+    let resultScore = result._score;
+    if (scoreFn) {
+      result = materialize(result, objects?.[i]);
+      resultScore = scoreFn(result);
+      if (!resultScore) continue;
+      result._score = resultScore = denormalizeScore(resultScore);
+    }
+    if (resultScore < threshold) continue;
+    let room = resultCount < limit;
+    if (room) resultCount++;
+    else {
+      limited++;
+      if (resultScore <= heap.peek()._score) continue;
+    }
+    if (objects && !scoreFn) result = materialize(result, objects[i]);
+    room ? heap.add(result) : heap.replaceTop(result);
+  }
+  snapshot2._matchedRowsLen = matchedCount;
+  return finishResults(resultCount, limited, !objects && !scoreFn && materialize);
+}
+function goSnapshot(search, snapshot2, options) {
+  if (options?.key || options?.keys) throw new Error("fuzzysort: key/keys must be provided to snapshot(), not go()");
+  snapshot2._finish();
+  if (!search) return allSnapshot(snapshot2, options);
+  let query = getQuery(search);
+  let backtrack = snapshot2._backtrack(query, options);
+  if (backtrack) return backtrack;
+  snapshot2._beginSearch(query);
+  try {
+    let results;
+    if (snapshot2._mode < 2) {
+      let searchLen = query.lowerCodes.length;
+      let code = query.lowerCodes[0];
+      let singleChar = searchLen === 1 && code >= 97 && code <= 122;
+      results = goSnapshotValues(query, snapshot2, options, singleChar);
+    } else results = goKeys(query, snapshot2._objects, options, snapshot2);
+    snapshot2._endSearch(query);
+    snapshot2._remember(query, results, options);
+    return results;
+  } catch (error) {
+    snapshot2._resetSearch();
+    throw error;
+  }
+}
+function goKeys(query, objects, options, snapshot2) {
+  let indexed = snapshot2 !== void 0;
+  let keys = indexed ? null : options.keys;
+  let getters = indexed ? null : keys.map(makeGetter);
+  let targets = indexed ? snapshot2._targets : null;
+  let keysLength = indexed ? snapshot2._keysLength : keys.length;
+  let searchBitflags = query.bitflags;
+  let hasSpace = query.hasSpace;
+  let spaceCount = query.parts.length;
+  let threshold = denormalizeScore(options?.threshold ?? 0.5);
+  let limit = getLimit(options);
+  let searchLen = query.lowerCodes.length;
+  let short = indexed && !hasSpace && searchLen <= 3;
+  let twoChar = !hasSpace && searchLen === 2;
+  let code = query.lowerCodes[0];
+  let singleChar = short && searchLen === 1 && code >= 97 && code <= 122;
+  let scoreFn = options?.scoreFn;
+  let deferMaterialization = indexed && !scoreFn && (limit !== INF || threshold > -INF);
+  let rows = indexed ? snapshot2._candidateRows : null;
+  let rowsLength = indexed ? snapshot2._candidateLength : objects.length;
+  let matchedRows = indexed ? snapshot2._rows : null;
+  let matchedCount = 0;
+  let resultCount = 0;
+  let limited = 0;
+  outer: for (let n = 0; n < rowsLength; n++) {
+    let i = rows === null ? n : rows[n];
+    let row = i * keysLength;
+    if (indexed) {
+      if ((searchBitflags & snapshot2._bitflags[i]) !== searchBitflags) continue;
+    } else {
+      let obj = objects[i];
+      let keysBitflags = 0;
+      for (let k = 0; k < keysLength; k++) {
+        let target = getters[k] === null ? obj[keys[k]] : getters[k](obj);
+        if (!target) target = noTarget;
+        else if (!isPrepared(target)) target = getPrepared(target);
+        keyTargets[k] = target;
+        keysBitflags |= target._bitflags;
+      }
+      if ((searchBitflags & keysBitflags) !== searchBitflags) continue;
+    }
+    if (hasSpace) for (let s = 0; s < spaceCount; s++) {
+      spaceScores[s] = winnerScores[s] = -INF;
+      winnerKeys[s] = -1;
+    }
+    for (let k = 0; k < keysLength; k++) {
+      let target = indexed ? targets[row + k] : keyTargets[k];
+      if (target === noTarget) {
+        keyResults[k] = noTarget;
+        continue;
+      }
+      if (hasSpace && indexed) {
+        let possible = false;
+        for (let s = 0; s < spaceCount; s++) {
+          let partBitflags = query.parts[s].bitflags;
+          if ((partBitflags & target._bitflags) === partBitflags) {
+            possible = true;
+            break;
+          }
+        }
+        if (!possible) {
+          keyResults[k] = noTarget;
+          continue;
+        }
+      } else if (!hasSpace && (searchBitflags & target._bitflags) !== searchBitflags) {
+        keyResults[k] = noTarget;
+        continue;
+      }
+      let match;
+      if (indexed) {
+        let valueRow = row + k;
+        let targetShort = short && target.target.length < 65535;
+        if (singleChar && targetShort) match = algorithm1(query, target, snapshot2._first, valueRow);
+        else if (twoChar && targetShort) {
+          let start = snapshot2._offsets[valueRow];
+          let end = snapshot2._offsets[valueRow + 1];
+          match = algorithm2(query, target, snapshot2._beginnings, start, end);
+        } else if (twoChar) match = algorithm2(query, target);
+        else if (targetShort) {
+          let start = snapshot2._offsets[valueRow];
+          let end = snapshot2._offsets[valueRow + 1];
+          match = algorithm(query, target, false, false, false, true, snapshot2._beginnings, start, end);
+        } else match = algorithm(query, target, false, hasSpace);
+      } else match = twoChar ? algorithm2(query, target) : algorithm(query, target, false, hasSpace);
+      if (match === null) {
+        keyResults[k] = noTarget;
+        continue;
+      }
+      keyResults[k] = deferMaterialization ? match : materialize(match);
+      if (hasSpace) {
+        mergePartScores(spaceCount);
+        for (let s = 0; s < spaceCount; s++) {
+          let partScore = partials[s];
+          if (partScore <= winnerScores[s]) continue;
+          winnerScores[s] = partScore;
+          winnerKeys[s] = k;
+          let source = partIndexes[s];
+          let winner = winnerIndexes[s] ||= [];
+          winner.length = source.length;
+          for (let j = 0; j < source.length; j++) winner[j] = source[j];
+        }
+      }
+    }
+    if (hasSpace) {
+      for (let s = 0; s < spaceCount; s++) if (winnerKeys[s] !== -1) {
+        appendIndexes(keyResults[winnerKeys[s]]._indexes, winnerIndexes[s]);
+      }
+    }
+    let resultScore;
+    if (hasSpace) {
+      resultScore = 0;
+      for (let s = 0; s < spaceCount; s++) {
+        let partScore = spaceScores[s];
+        if (partScore === -INF) continue outer;
+        resultScore += partScore;
+      }
+    } else {
+      resultScore = mergeScores(keyResults, keysLength);
+      if (resultScore === -INF) continue;
+    }
+    if (indexed) matchedRows[matchedCount++] = i;
+    let result = deferMaterialization ? null : captureKeysResult(keyResults, keysLength, objects[i], resultScore, hasSpace);
+    if (scoreFn) {
+      resultScore = scoreFn(result);
+      if (!resultScore) continue;
+      result._score = resultScore = denormalizeScore(resultScore);
+    }
+    if (resultScore < threshold) continue;
+    let room = resultCount < limit;
+    if (room) resultCount++;
+    else {
+      limited++;
+      if (resultScore <= heap.peek()._score) continue;
+    }
+    if (result === null) result = captureKeysResult(keyResults, keysLength, objects[i], resultScore, hasSpace);
+    room ? heap.add(result) : heap.replaceTop(result);
+  }
+  if (indexed) snapshot2._matchedRowsLen = matchedCount;
+  return finishResults(resultCount, limited, deferMaterialization && materializeKeys);
+}
+function allSnapshot(snapshot2, options) {
+  let results = [];
+  let targets = snapshot2._targets;
+  let objects = snapshot2._objects;
+  let keysLength = snapshot2._keysLength;
+  let total = keysLength === void 0 ? targets.length : objects.length;
+  results.total = total;
+  let limit = getLimit(options);
+  for (let i = 0, length = Math.min(total, limit); i < length; i++) {
+    if (keysLength === void 0) {
+      results.push(newResult(targets[i].target, -INF, objects?.[i]));
+      continue;
+    }
+    let row = i * keysLength;
+    for (let k = 0; k < keysLength; k++) {
+      let target = targets[row + k];
+      keyResults[k] = target === noTarget ? noTarget : newResult(target.target, -INF);
+    }
+    results.push(captureKeysResult(keyResults, keysLength, objects[i], -INF));
+  }
+  return results;
+}
+function all(targets, options) {
+  let results = [];
+  results.total = targets.length;
+  let limit = getLimit(options);
+  let key = options?.key;
+  let keys = !key && options?.keys;
+  if (keys) {
+    let getters = keys.map(makeGetter);
+    for (let obj of targets) {
+      for (let k = keys.length - 1; k >= 0; k--) {
+        let target = getters[k] === null ? obj[keys[k]] : getters[k](obj);
+        if (!target) keyResults[k] = noTarget;
+        else {
+          if (!isPrepared(target)) target = getPrepared(target);
+          target._score = -INF;
+          target._indexes.len = 0;
+          keyResults[k] = target;
+        }
+      }
+      results.push(captureKeysResult(keyResults, keys.length, obj, -INF));
+      if (results.length >= limit) break;
+    }
+    return results;
+  }
+  let getter = key && makeGetter(key);
+  for (let obj of targets) {
+    let target = key ? getter === null ? obj[key] : getter(obj) : obj;
+    if (target == null) continue;
+    if (!isPrepared(target)) target = getPrepared(target);
+    if (key) target = newResult(target.target, -INF, obj);
+    else {
+      target._score = -INF;
+      target._indexes.len = 0;
+    }
+    results.push(target);
+    if (results.length >= limit) break;
+  }
+  return results;
+}
+function finishResults(length, limited, transform) {
+  if (!length) return noResults;
+  let results = new Array(length);
+  for (let i = length - 1; i >= 0; i--) {
+    let result = heap.poll();
+    if (transform) result = transform(result);
+    if (result instanceof KeysResult && !result._partWinners) markBestKeyScore(result);
+    results[i] = result;
+  }
+  results.total = length + limited;
+  return results;
+}
+function materializeKeys(result) {
+  for (let k = 0; k < result.length; k++) if (result[k] !== noTarget) result[k] = materialize(result[k]);
+  return result;
+}
+function algorithm1(search, target, firstTable, row) {
+  let matchI = target._targetLower.indexOf(search._lower);
+  if (matchI === -1) return null;
+  let beginning = firstTable[row * 26 + search.lowerCodes[0] - 97];
+  let strict = beginning !== 0;
+  if (strict) matchI = beginning - 1;
+  let score2 = matchI === 0 ? 0 : -matchI * matchI * 0.2;
+  if (!strict) score2 *= 1e3;
+  else if (target._beginningsLen > 24) score2 *= (target._beginningsLen - 24) * 10;
+  target._score = score2 - target._targetLowerCodes.length + 1;
+  target._indexes[0] = matchI;
+  target._indexes.len = 1;
+  return target;
+}
+function algorithm2(search, target, beginnings = null, start = 0, end = 0, cutoff = -INF) {
+  let targetCodes = target._targetLowerCodes;
+  let targetLen = targetCodes.length;
+  let firstCode = search.lowerCodes[0];
+  let secondCode = search.lowerCodes[1];
+  let first = 0;
+  while (targetCodes[first] !== firstCode) if (++first >= targetLen) return null;
+  let second = first + 1;
+  while (targetCodes[second] !== secondCode) if (++second >= targetLen) return null;
+  if (cutoff !== -INF && scoreCeiling(2, targetLen) <= cutoff) return prunedMatch;
+  if (beginnings === null) {
+    beginnings = target._beginnings;
+    if (beginnings === null) target._beginnings = beginnings = makeBeginnings(target);
+    end = beginnings.length;
+  }
+  let substringI = target._targetLower.indexOf(search._lower, first);
+  let substring = substringI !== -1;
+  let low = lowerBound(beginnings, start, end, substringI);
+  let substringStart = substring && low < end && beginnings[low] === substringI;
+  let strict = substringStart && substringI === first;
+  if (!strict) {
+    let firstBeginning = start;
+    while (firstBeginning < end && beginnings[firstBeginning] < first) firstBeginning++;
+    for (let backtracks = 0; firstBeginning < end; ) {
+      let strictFirst = beginnings[firstBeginning];
+      if (targetCodes[strictFirst] !== firstCode) {
+        firstBeginning++;
+        continue;
+      }
+      let consecutive = strictFirst + 1;
+      if (targetCodes[consecutive] === secondCode) {
+        first = strictFirst;
+        second = consecutive;
+        strict = true;
+        break;
+      }
+      let secondBeginning = firstBeginning + 1;
+      while (secondBeginning < end && beginnings[secondBeginning] <= consecutive) secondBeginning++;
+      while (secondBeginning < end && targetCodes[beginnings[secondBeginning]] !== secondCode) secondBeginning++;
+      if (secondBeginning < end) {
+        first = strictFirst;
+        second = beginnings[secondBeginning];
+        strict = true;
+        break;
+      }
+      if (++backtracks > 200) break;
+      firstBeginning++;
+    }
+  }
+  if (substring && !substringStart) {
+    while (low < end && beginnings[low] <= substringI) low++;
+    for (; low < end; low++) {
+      let index = beginnings[low];
+      if (targetCodes[index] === firstCode && targetCodes[index + 1] === secondCode) {
+        substringI = index;
+        substringStart = true;
+        break;
+      }
+    }
+  }
+  if (substring && (!strict || substringStart)) {
+    first = substringI;
+    second = substringI + 1;
+  }
+  let resultScore = second - first === 1 ? 0 : first - second * 2 - 11;
+  if (first) resultScore -= first * first * 0.2;
+  if (!strict) resultScore *= 1e3;
+  else if (end - start > 24) resultScore *= (end - start - 24) * 10;
+  let lengthPenalty = (targetLen - 2) / 2;
+  resultScore -= lengthPenalty;
+  if (substring) resultScore /= 5;
+  if (substringStart) resultScore /= 5;
+  resultScore -= lengthPenalty;
+  let substringEnd = substring && second === first + 1 && (second + 1 === targetLen || isBeginning(beginnings, start, end, second + 1));
+  target._score = substringEnd ? resultScore + Math.min(4, -resultScore / 2) : resultScore;
+  target._indexes[0] = first;
+  target._indexes[1] = second;
+  target._indexes.len = 2;
+  return target;
+}
+function algorithm(search, target, spaces = false, partial = false, changed = false, singleMatch = true, beginnings = null, start = 0, end = 0, cutoff = -INF) {
+  if (!spaces && search.hasSpace) return algorithmSpaces(search, target, partial);
+  let searchCodes = search.lowerCodes;
+  let targetCodes = target._targetLowerCodes;
+  let searchLen = searchCodes.length;
+  let targetLen = targetCodes.length;
+  let searchCode = searchCodes[0];
+  let searchI = 0;
+  let targetI = 0;
+  for (; ; ) {
+    if (searchCode === targetCodes[targetI]) {
+      simpleMatch[searchI] = targetI;
+      if (++searchI === searchLen) break;
+      searchCode = searchCodes[searchI];
+    }
+    if (++targetI >= targetLen) return null;
+  }
+  if (cutoff !== -INF && searchLen > 1 && scoreCeiling(searchLen, targetLen) <= cutoff) return prunedMatch;
+  if (searchLen === 1 && !changed && singleMatch) {
+    let matchI;
+    let strict2;
+    if (target._singleMatchCode === searchCode) {
+      matchI = target._singleMatchIndex;
+      strict2 = target._singleMatchStrict;
+    } else if (target._nextBeginningIndexes !== null) {
+      let next2 = target._nextBeginningIndexes;
+      targetI = simpleMatch[0] === 0 ? 0 : next2[simpleMatch[0] - 1];
+      while (targetI < targetLen && searchCode !== targetCodes[targetI]) targetI = next2[targetI];
+      strict2 = targetI < targetLen;
+      matchI = strict2 ? targetI : simpleMatch[0];
+    } else {
+      prepareSingleMatch(target, searchCode, simpleMatch[0]);
+      matchI = target._singleMatchIndex;
+      strict2 = target._singleMatchStrict;
+    }
+    let resultScore = matchI === 0 ? 0 : -matchI * matchI * 0.2;
+    if (!strict2) resultScore *= 1e3;
+    else if (target._beginningsLen > 24) resultScore *= (target._beginningsLen - 24) * 10;
+    target._score = resultScore - (targetLen - 1);
+    target._indexes[0] = matchI;
+    target._indexes.len = 1;
+    return target;
+  }
+  searchI = 0;
+  let strict = false;
+  let strictLen = 0;
+  let next = target._nextBeginningIndexes;
+  if (beginnings === null && next === null) next = target._nextBeginningIndexes = makeNextBeginnings(target);
+  let beginningLen = beginnings === null ? changed ? 0 : target._beginningsLen : end - start;
+  if (!beginningLen) {
+    beginningLen = 1;
+    for (let i = next[0]; i < targetLen; i = next[i]) beginningLen++;
+    if (!changed) target._beginningsLen = beginningLen;
+  }
+  let substringI = searchLen <= 1 ? -1 : target._targetLower.indexOf(search._lower, simpleMatch[0]);
+  let isSubstring = substringI !== -1;
+  let substringStart = isSubstring && (substringI === 0 || (beginnings ? isBeginning(beginnings, start, end, substringI) : next[substringI - 1] === substringI));
+  if (substringStart && substringI === simpleMatch[0]) strict = true;
+  else {
+    targetI = simpleMatch[0] === 0 ? 0 : beginnings ? nextBeginning(beginnings, start, end, simpleMatch[0] - 1, targetLen) : next[simpleMatch[0] - 1];
+    let backtracks = 0;
+    if (targetI !== targetLen) for (; ; ) {
+      if (targetI >= targetLen) {
+        if (searchI <= 0 || ++backtracks > 200) break;
+        searchI--;
+        let previous = strictMatch[--strictLen];
+        targetI = beginnings ? nextBeginning(beginnings, start, end, previous, targetLen) : next[previous];
+      } else if (searchCodes[searchI] === targetCodes[targetI]) {
+        strictMatch[strictLen++] = targetI;
+        if (++searchI === searchLen) {
+          strict = true;
+          break;
+        }
+        targetI++;
+      } else targetI = beginnings ? nextBeginning(beginnings, start, end, targetI, targetLen) : next[targetI];
+    }
+  }
+  if (isSubstring && !substringStart) {
+    if (beginnings) {
+      for (let b = start; b < end; b++) {
+        let i = beginnings[b];
+        if (i <= substringI) continue;
+        let s = 0;
+        for (; s < searchLen && searchCodes[s] === targetCodes[i + s]; s++) ;
+        if (s === searchLen) {
+          substringI = i;
+          substringStart = true;
+          break;
+        }
+      }
+    } else for (let i = 0; i < next.length; i = next[i]) {
+      if (i <= substringI) continue;
+      let s = 0;
+      for (; s < searchLen && searchCodes[s] === targetCodes[i + s]; s++) ;
+      if (s === searchLen) {
+        substringI = i;
+        substringStart = true;
+        break;
+      }
+    }
+  }
+  let matches;
+  if (!strict) {
+    if (isSubstring) for (let i = 0; i < searchLen; i++) simpleMatch[i] = substringI + i;
+    matches = simpleMatch;
+  } else if (substringStart) {
+    for (let i = 0; i < searchLen; i++) simpleMatch[i] = substringI + i;
+    matches = simpleMatch;
+  } else matches = strictMatch;
+  let matchEnd = matches[searchLen - 1] + 1;
+  let substringEnd = isSubstring && matchEnd - matches[0] === searchLen && (matchEnd === targetLen || (beginnings ? isBeginning(beginnings, start, end, matchEnd) : next[matchEnd - 1] === matchEnd));
+  target._score = calculateScore(matches, searchLen, targetLen, strict, beginningLen, isSubstring, substringStart, substringEnd);
+  for (let i = 0; i < searchLen; i++) target._indexes[i] = matches[i];
+  target._indexes.len = searchLen;
+  return target;
+}
+function mergePartScores(length) {
+  for (let i = 0; i < length; i++) {
+    let partial = partials[i];
+    let best = spaceScores[i];
+    if (partial > -1e3 && best > -INF) best = Math.max(best, (best + partial) / 4);
+    spaceScores[i] = Math.max(best, partial);
+  }
+}
+function appendIndexes(indexes, additions) {
+  let length = indexes.len;
+  outer: for (let i = 0; i < additions.length; i++) {
+    let index = additions[i];
+    for (let j = 0; j < length; j++) if (indexes[j] === index) continue outer;
+    indexes[length++] = index;
+  }
+  indexes.len = length;
+}
+function mergeScores(results, length) {
+  let total = -INF;
+  for (let i = 0; i < length; i++) {
+    let score2 = results[i]._score;
+    if (score2 > -1e3 && total > -INF) total = Math.max(total, (total + score2) / 4);
+    if (score2 > total) total = score2;
+  }
+  return total;
+}
+function calculateScore(matches, searchLen, targetLen, strict, beginningLen, substring, substringStart, substringEnd) {
+  let score2 = 0;
+  let groups = 0;
+  for (let i = 1; i < searchLen; i++) if (matches[i] - matches[i - 1] !== 1) {
+    score2 -= matches[i];
+    groups++;
+  }
+  let unmatchedDistance = matches[searchLen - 1] - matches[0] - (searchLen - 1);
+  score2 -= (12 + unmatchedDistance) * groups;
+  if (matches[0] !== 0) score2 -= matches[0] * matches[0] * 0.2;
+  if (!strict) score2 *= 1e3;
+  else if (beginningLen > 24) score2 *= (beginningLen - 24) * 10;
+  let lengthPenalty = (targetLen - searchLen) / 2;
+  score2 -= lengthPenalty;
+  let substringBonus = 1 + searchLen * searchLen;
+  if (substring) score2 /= substringBonus;
+  if (substringStart) score2 /= substringBonus;
+  score2 -= lengthPenalty;
+  return substringEnd ? score2 + Math.min(4, -score2 / 2) : score2;
+}
+function algorithmSpaces(search, target, partial) {
+  let seenLen = 0;
+  let generation = ++seenGeneration;
+  let score2 = 0;
+  let result = null;
+  let previousFirst = 0;
+  let searches = search.parts;
+  let changesLen = 0;
+  let matched = false;
+  for (let i = 0; i < searches.length; i++) {
+    partials[i] = -INF;
+    if (partial) (partIndexes[i] ||= []).length = 0;
+    result = algorithm(searches[i], target, false, false, changesLen !== 0, false);
+    if (result === null) {
+      if (partial) continue;
+      resetBeginnings(target, changesLen);
+      return null;
+    }
+    matched = true;
+    if (i < searches.length - 1) {
+      let indexes = result._indexes;
+      let consecutive = true;
+      for (let j = 0; j < indexes.len - 1; j++) if (indexes[j + 1] - indexes[j] !== 1) {
+        consecutive = false;
+        break;
+      }
+      if (consecutive) {
+        let beginning = indexes[indexes.len - 1] + 1;
+        let previous = target._nextBeginningIndexes[beginning - 1];
+        for (let j = beginning - 1; j >= 0 && target._nextBeginningIndexes[j] === previous; j--) {
+          target._nextBeginningIndexes[j] = beginning;
+          changes[changesLen * 2] = j;
+          changes[changesLen * 2 + 1] = previous;
+          changesLen++;
+        }
+      }
+    }
+    if (partial) {
+      let indexes = partIndexes[i];
+      indexes.length = result._indexes.len;
+      for (let j = 0; j < indexes.length; j++) indexes[j] = result._indexes[j];
+    }
+    let partScore = result._score / searches.length;
+    score2 += partScore;
+    partials[i] = partScore;
+    if (result._indexes[0] < previousFirst) score2 -= (previousFirst - result._indexes[0]) * 2;
+    previousFirst = result._indexes[0];
+    if (!partial) for (let j = 0; j < result._indexes.len; j++) {
+      let index = result._indexes[j];
+      if (seenAt[index] === generation) continue;
+      seenAt[index] = generation;
+      seen[seenLen++] = index;
+    }
+  }
+  if (partial && !matched) return null;
+  resetBeginnings(target, changesLen);
+  if (target._bitflags & SPACE_BIT) {
+    let spacedResult = algorithm(search, target, true);
+    if (spacedResult !== null && spacedResult._score > score2) {
+      if (partial) {
+        let searchFrom = 0;
+        for (let i = 0; i < searches.length; i++) {
+          partials[i] = spacedResult._score / searches.length;
+          let part = searches[i]._lower;
+          let searchI = search._lower.indexOf(part, searchFrom);
+          let indexes = partIndexes[i];
+          indexes.length = part.length;
+          for (let j = 0; j < part.length; j++) indexes[j] = spacedResult._indexes[searchI + j];
+          searchFrom = searchI + part.length;
+        }
+        if (spacedResult._score < GOOD_PART_SCORE) spacedResult._indexes.len = 0;
+      }
+      return spacedResult;
+    }
+  }
+  if (partial) {
+    result = target;
+    let targetLower = target._targetLower;
+    for (let i = 1; i < searches.length; i++) {
+      let previous = partIndexes[i - 1];
+      if (!previous.length || !partIndexes[i].length) continue;
+      let previousEnd = previous[previous.length - 1] + 1;
+      let at = previousEnd;
+      let code;
+      while ((code = targetLower.charCodeAt(at)) === 32 || code >= 9 && code <= 13) at++;
+      let part = searches[i]._lower;
+      if (!targetLower.startsWith(part, at)) continue;
+      for (let j = previousEnd; j < at; j++) previous.push(j);
+      let indexes = partIndexes[i];
+      indexes.length = part.length;
+      for (let j = 0; j < part.length; j++) indexes[j] = at + j;
+    }
+    result._indexes.len = 0;
+    for (let i = 0; i < searches.length; i++) if (partials[i] * searches.length >= GOOD_PART_SCORE) {
+      appendIndexes(result._indexes, partIndexes[i]);
+    }
+  } else {
+    for (let i = 0; i < seenLen; i++) result._indexes[i] = seen[i];
+    result._indexes.len = seenLen;
+  }
+  result._score = score2;
+  return result;
+}
+function resetBeginnings(target, changesLen) {
+  for (let i = changesLen - 1; i >= 0; i--) {
+    target._nextBeginningIndexes[changes[i * 2]] = changes[i * 2 + 1];
+  }
+}
+var SnapshotTargets = class {
+  constructor(targets, options) {
+    this._mode = options?.keys ? 2 : options?.key ? 1 : 0;
+    this._keys = this._mode === 2 ? options.keys.slice() : [options?.key];
+    this._input = targets.slice();
+    this._index = 0;
+    this._done = false;
+    this._error = null;
+    this._scheduled = null;
+    if (targets.length === 0) this._finish();
+    else this._schedule();
+  }
+  _schedule() {
+    if (this._scheduled !== null) return;
+    this._scheduled = scheduleTask((deadline) => {
+      this._scheduled = null;
+      this._run(deadline);
+    });
+  }
+  _cancel() {
+    if (this._scheduled !== null) this._scheduled();
+    this._scheduled = null;
+  }
+  _initialize() {
+    if (this._targets) return;
+    let keysLength = this._mode === 2 ? this._keys.length : 1;
+    let valueCount = this._input.length * keysLength;
+    let rowCount = this._input.length;
+    this._targets = new Array(valueCount);
+    this._first = new Uint16Array(valueCount * 26);
+    this._offsets = new Uint32Array(valueCount + 1);
+    this._buildingBeginnings = [];
+    this._rowCount = rowCount;
+    this._rowWords = rowCount + 31 >> 5;
+    this._rowBits = new Uint32Array(this._rowWords * 32);
+    this._rows = new Uint32Array(rowCount);
+    this._lastRowsLen = 0;
+    this._matchedRowsLen = 0;
+    this._lastQuery = null;
+    this._candidateRows = null;
+    this._candidateLength = rowCount;
+    this._history = [];
+    if (this._mode) {
+      this._objects = this._input;
+      this._getters = this._keys.map(makeGetter);
+    }
+    if (this._mode === 2) {
+      this._keysLength = keysLength;
+      this._bitflags = new Int32Array(rowCount);
+    }
+  }
+  _run(deadline) {
+    if (this._done || this._error) return;
+    let end = Date.now() + 4;
+    let hasTime = () => deadline && !deadline.didTimeout ? deadline.timeRemaining() > 1 : Date.now() < end;
+    try {
+      this._initialize();
+      do
+        this._prepareOne();
+      while (this._index < this._input.length && hasTime());
+      if (this._index === this._input.length) this._complete();
+      else this._schedule();
+    } catch (error) {
+      this._error = error;
+      this._done = true;
+    }
+  }
+  _indexRow(row, bitflags) {
+    let flags = bitflags >>> 0;
+    let word = row >> 5;
+    let mask = 1 << (row & 31);
+    let words = this._rowWords;
+    let bits = this._rowBits;
+    while (flags) {
+      let lowest = flags & -flags;
+      let bit = 31 - Math.clz32(lowest);
+      bits[bit * words + word] |= mask;
+      flags = (flags & flags - 1) >>> 0;
+    }
+  }
+  _prepareOne() {
+    let i = this._index++;
+    let mode = this._mode;
+    let obj = this._input[i];
+    let keysLength = mode === 2 ? this._keysLength : 1;
+    let bitflags = 0;
+    for (let k = 0; k < keysLength; k++) {
+      let value = mode === 0 ? obj : this._getters[k] === null ? obj[this._keys[k]] : this._getters[k](obj);
+      let row = mode === 2 ? i * keysLength + k : i;
+      let prepared = this._targets[row] = value ? prepTarget(value) : noTarget;
+      if (prepared !== noTarget) indexBeginnings(prepared, this._first, row, this._buildingBeginnings);
+      this._offsets[row + 1] = this._buildingBeginnings.length;
+      bitflags |= prepared._bitflags;
+    }
+    if (mode === 2) this._bitflags[i] = bitflags;
+    this._indexRow(i, bitflags);
+  }
+  _complete() {
+    this._beginnings = Uint16Array.from(this._buildingBeginnings);
+    this._buildingBeginnings = this._input = this._getters = this._keys = null;
+    this._done = true;
+  }
+  _bitOffsets(bitflags) {
+    let offsetsLen = 0;
+    let words = this._rowWords;
+    for (let bit = 0; bit < 32; bit++) if (bitflags & 1 << bit) candidateBitOffsets[offsetsLen++] = bit * words;
+    return offsetsLen;
+  }
+  _matchRows(bitflags, fill = false, stop = INF) {
+    let offsetsLen = this._bitOffsets(bitflags);
+    if (!offsetsLen) {
+      if (fill) {
+        this._candidateRows = null;
+        this._candidateLength = this._rowCount;
+      }
+      return this._rowCount;
+    }
+    let bits = this._rowBits;
+    let words = this._rowWords;
+    let rowsLen = 0;
+    for (let word = 0; word < words; word++) {
+      let matches = bits[candidateBitOffsets[0] + word];
+      for (let i = 1; i < offsetsLen && matches; i++) matches &= bits[candidateBitOffsets[i] + word];
+      if (!fill) {
+        rowsLen += bitCount(matches);
+        if (rowsLen >= stop) return rowsLen;
+        continue;
+      }
+      while (matches) {
+        let lowest = matches & -matches;
+        this._rows[rowsLen++] = (word << 5) + 31 - Math.clz32(lowest);
+        matches = (matches & matches - 1) >>> 0;
+      }
+    }
+    if (fill) {
+      this._candidateRows = this._rows;
+      this._candidateLength = rowsLen;
+    }
+    return rowsLen;
+  }
+  _beginSearch(query) {
+    this._matchedRowsLen = 0;
+    let previousQuery = this._lastQuery;
+    let previousLength = this._lastRowsLen;
+    this._lastQuery = null;
+    let bitflags = query.bitflags >>> 0;
+    if (previousQuery !== null && query._lower.startsWith(previousQuery)) {
+      let staticCount = this._matchRows(bitflags, false, previousLength);
+      if (previousLength <= staticCount) {
+        this._candidateRows = this._rows;
+        this._candidateLength = previousLength;
+        return;
+      }
+    }
+    this._matchRows(bitflags, true);
+  }
+  _endSearch(query) {
+    this._lastRowsLen = this._matchedRowsLen;
+    this._matchedRowsLen = 0;
+    this._lastQuery = query._lower || null;
+    this._candidateRows = null;
+    this._candidateLength = 0;
+  }
+  _backtrack(query, options) {
+    let history = this._history;
+    if (history.length < 2 || options?.scoreFn || options?.threshold !== void 0) return null;
+    let limit = getLimit(options);
+    if (limit === INF) return null;
+    let current = history[history.length - 1];
+    let value = query._lower;
+    if (current.query === value && current.limit === limit && current.results) return copyResults(current.results);
+    if (value.length >= current.query.length || !current.query.startsWith(value)) return null;
+    let i = history.length - 2;
+    while (i >= 0 && history[i].query.length > value.length) i--;
+    let entry = history[i];
+    if (!entry || entry.query !== value || entry.limit !== limit) return null;
+    history.length = i + 1;
+    if (!entry.results) return null;
+    this._resetSearch();
+    return copyResults(entry.results);
+  }
+  _remember(query, results, options) {
+    let history = this._history;
+    let limit = getLimit(options);
+    if (options?.scoreFn || options?.threshold !== void 0 || limit === INF || results.length > 256) {
+      history.length = 0;
+      return;
+    }
+    let value = query._lower;
+    let last = history[history.length - 1];
+    if (last && !value.startsWith(last.query)) history.length = 0;
+    else if (last?.query === value && last.limit === limit) history.pop();
+    history.push({ query: value, limit, results: value.length <= 32 ? copyResults(results) : null });
+  }
+  _resetSearch() {
+    this._lastQuery = null;
+    this._lastRowsLen = this._matchedRowsLen = this._candidateLength = 0;
+    this._candidateRows = null;
+  }
+  _finish() {
+    if (this._error) throw this._error;
+    if (this._done) return;
+    this._cancel();
+    try {
+      this._initialize();
+      while (this._index < this._input.length) this._prepareOne();
+      this._complete();
+    } catch (error) {
+      this._error = error;
+      this._done = true;
+      throw error;
+    }
+  }
+};
+function copyResult(result) {
+  if (result === noTarget) return noTarget;
+  if (result instanceof KeysResult) {
+    let copy2 = result.map(copyResult);
+    copy2.obj = result.obj;
+    copy2._score = result._score;
+    if (result._partWinners) copy2._partWinners = true;
+    return copy2;
+  }
+  let copy = materialize(result, result.obj);
+  if (result._bestKeyScore !== void 0) copy._bestKeyScore = result._bestKeyScore;
+  let indexes = result._indexes;
+  copy._indexes = indexes.slice(0, indexes.len ?? indexes.length);
+  copy._indexes.len = copy._indexes.length;
+  return copy;
+}
+function copyResults(results) {
+  let copies = results.map(copyResult);
+  copies.total = results.total;
+  return copies;
+}
+function prepTarget(target) {
+  if (isPrepared(target)) target = target.target;
+  else if (typeof target === "number") target = "" + target;
+  else if (typeof target !== "string") target = "";
+  let info = lowerInfo(target);
+  return newResult(target, -INF, null, info._lower, info.lowerCodes, info.bitflags);
+}
+function prepQuery(search) {
+  if (typeof search === "number") search = "" + search;
+  else if (typeof search !== "string") search = "";
+  search = remapChars(search).trim();
+  let info = lowerInfoRemapped(search);
+  info.bitflags &= ~SPACE_BIT;
+  info.parts = info.hasSpace ? [...new Set(info._lower.split(/\s+/))].map(prepQuery) : [];
+  return info;
+}
+function getPrepared(target) {
+  if (target.length > 999) return prepTarget(target);
+  let prepared = targetCache.get(target);
+  if (prepared === void 0) targetCache.set(target, prepared = prepTarget(target));
+  return prepared;
+}
+function getQuery(search) {
+  if (search.length > 999) return prepQuery(search);
+  let prepared = searchCache.get(search);
+  if (prepared === void 0) {
+    if (searchCache.size >= 512) searchCache.clear();
+    searchCache.set(search, prepared = prepQuery(search));
+  }
+  return prepared;
+}
+function scanBeginnings(prepared, visit) {
+  let target = remapChars(prepared.target);
+  let wasUpper = false;
+  let wasAlnum = false;
+  let count = 0;
+  for (let i = 0; i < target.length; i++) {
+    let code = target.charCodeAt(i);
+    let upper = code >= 65 && code <= 90;
+    let alnum = upper || code >= 97 && code <= 122 || code >= 48 && code <= 57;
+    let beginning = upper && !wasUpper || !wasAlnum || !alnum;
+    wasUpper = upper;
+    wasAlnum = alnum;
+    if (beginning) {
+      count++;
+      visit(i);
+    }
+  }
+  prepared._beginningsLen = count;
+}
+function indexBeginnings(prepared, firstTable, row, packed) {
+  if (prepared.target.length >= 65535) return;
+  let target = remapChars(prepared.target);
+  let lowerCodes = prepared._targetLowerCodes;
+  let offset = row * 26;
+  let wasUpper = false;
+  let wasAlnum = false;
+  let count = 0;
+  for (let i = 0; i < target.length; i++) {
+    let code = target.charCodeAt(i);
+    let upper = code >= 65 && code <= 90;
+    let alnum = upper || code >= 97 && code <= 122 || code >= 48 && code <= 57;
+    let beginning = upper && !wasUpper || !wasAlnum || !alnum;
+    wasUpper = upper;
+    wasAlnum = alnum;
+    if (!beginning) continue;
+    count++;
+    packed.push(i);
+    code = lowerCodes[i];
+    if (code >= 97 && code <= 122) {
+      let slot = offset + code - 97;
+      if (firstTable[slot] === 0) firstTable[slot] = i + 1;
+    }
+  }
+  prepared._beginningsLen = count;
+}
+function prepareSingleMatch(prepared, searchCode, fallbackIndex) {
+  let matchI = fallbackIndex;
+  let strict = false;
+  scanBeginnings(prepared, (i) => {
+    if (!strict && searchCode === prepared._targetLowerCodes[i]) {
+      matchI = i;
+      strict = true;
+    }
+  });
+  prepared._singleMatchCode = searchCode;
+  prepared._singleMatchIndex = matchI;
+  prepared._singleMatchStrict = strict;
+}
+function makeBeginnings(prepared) {
+  let beginnings = [];
+  scanBeginnings(prepared, (i) => beginnings.push(i));
+  return beginnings;
+}
+function makeNextBeginnings(prepared) {
+  let next = [];
+  let fill = 0;
+  scanBeginnings(prepared, (i) => {
+    for (; fill < i; fill++) next[fill] = i;
+  });
+  for (; fill < prepared.target.length; fill++) next[fill] = prepared.target.length;
+  return next;
+}
+function remapCharacter(char) {
+  let remapped = remappings[char];
+  if (remapped !== void 0) return remapped;
+  if (char.charCodeAt(0) < 128) return char;
+  remapped = char.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  return remapped.length === 1 ? remapped : char;
+}
+function remapChars(value) {
+  if (customAsciiRemappings) return value.replace(/[\s\S]/g, remapCharacter);
+  return /[^\x00-\x7F]|[\\"`]/.test(value) ? value.replace(/[^\x00-\x7F]|[\\"`]/g, remapCharacter) : value;
+}
+function lowerInfo(value) {
+  return lowerInfoRemapped(remapChars(value));
+}
+function lowerInfoRemapped(value) {
+  let lower = value.toLowerCase();
+  let lowerCodes = [];
+  let bitflags = 0;
+  let hasSpace = false;
+  for (let i = 0; i < lower.length; i++) {
+    let code = lowerCodes[i] = lower.charCodeAt(i);
+    if (code === 32) {
+      hasSpace = true;
+      bitflags |= SPACE_BIT;
+      continue;
+    }
+    let bit = code >= 97 && code <= 122 ? code - 97 : code >= 48 && code <= 57 ? 26 : code <= 127 ? 30 : 31;
+    bitflags |= 1 << bit;
+  }
+  return { lowerCodes, bitflags, hasSpace, _lower: lower };
+}
+var Result = class {
+  get ["indexes"]() {
+    return this._indexes.slice(0, this._indexes.len).sort((a, b) => a - b);
+  }
+  set ["indexes"](value) {
+    this._indexes = value;
+  }
+  ["highlight"](open, close, threshold) {
+    return highlight(this, open, close, threshold);
+  }
+  get ["score"]() {
+    return normalizeScore(this._score);
+  }
+};
+var KeysResult = class extends Array {
+  get ["score"]() {
+    return normalizeScore(this._score);
+  }
+};
+function newResult(target, score2 = -INF, obj = null, lower = "", lowerCodes = null, bitflags = 0) {
+  let result = new Result();
+  result.target = target;
+  result.obj = obj;
+  result._score = score2;
+  result._indexes = [];
+  result._targetLower = lower;
+  result._targetLowerCodes = lowerCodes;
+  result._nextBeginningIndexes = null;
+  result._beginnings = null;
+  result._beginningsLen = 0;
+  result._singleMatchCode = result._singleMatchIndex = -1;
+  result._singleMatchStrict = false;
+  result._bitflags = bitflags;
+  return result;
+}
+function materialize(prepared, obj = null) {
+  let result = new Result();
+  result.target = prepared.target;
+  result.obj = obj;
+  result._score = prepared._score;
+  result._indexes = prepared._indexes;
+  return result;
+}
+function markBestKeyScore(result) {
+  let best = -INF;
+  for (let i = 0; i < result.length; i++) if (result[i] !== noTarget && result[i]._score > best) best = result[i]._score;
+  for (let i = 0; i < result.length; i++) if (result[i] !== noTarget) result[i]._bestKeyScore = best;
+  return result;
+}
+function captureKeysResult(matches, keysLength, obj, score2, partWinners = false) {
+  let result = new KeysResult(keysLength);
+  for (let k = 0; k < keysLength; k++) result[k] = matches[k];
+  result.obj = obj;
+  result._score = score2;
+  if (partWinners) result._partWinners = true;
+  return result;
+}
+var normalizeScore = (value) => value === -INF ? 0 : value > 1 ? value : Math.E ** (((-value + 1) ** 0.04307 - 1) * -2);
+var denormalizeScore = (value) => value === 0 ? -INF : value > 1 ? value : 1 - Math.pow(Math.log(value) / -2 + 1, 1 / 0.04307);
+var GOOD_PART_SCORE = denormalizeScore(0.5);
+var isPrepared = (value) => typeof value === "object" && typeof value?._bitflags === "number";
+function makeGetter(key) {
+  if (typeof key === "function") return key;
+  let path = Array.isArray(key) ? key : typeof key === "string" && key.includes(".") ? key.split(".") : null;
+  if (path === null) return null;
+  return (obj) => {
+    if (path !== key) {
+      let direct = obj[key];
+      if (direct !== void 0) return direct;
+    }
+    for (let i = 0; obj && i < path.length; i++) obj = obj[path[i]];
+    return obj;
+  };
+}
+function scoreCeiling(searchLen, targetLen) {
+  let lengthPenalty = (targetLen - searchLen) / 2;
+  let bonus = 1 + searchLen * searchLen;
+  let score2 = -lengthPenalty - lengthPenalty / (bonus * bonus);
+  return score2 + Math.min(4, -score2 / 2);
+}
+function bitCount(value) {
+  value -= value >>> 1 & 1431655765;
+  value = (value & 858993459) + (value >>> 2 & 858993459);
+  return (value + (value >>> 4) & 252645135) * 16843009 >>> 24;
+}
+function lowerBound(values, start, end, value) {
+  while (start < end) {
+    let middle = start + end >> 1;
+    if (values[middle] < value) start = middle + 1;
+    else end = middle;
+  }
+  return start;
+}
+function nextBeginning(indexes, start, end, index, targetLen) {
+  let next = lowerBound(indexes, start, end, index + 1);
+  return next < end ? indexes[next] : targetLen;
+}
+function isBeginning(indexes, start, end, index) {
+  let found = lowerBound(indexes, start, end, index);
+  return found < end && indexes[found] === index;
+}
+function getLimit(options) {
+  return (options?.limit ?? 10) || INF;
+}
+function scheduleTask(run) {
+  let id;
+  if (typeof requestIdleCallback === "function") {
+    id = requestIdleCallback(run, { timeout: 100 });
+    return () => typeof cancelIdleCallback === "function" && cancelIdleCallback(id);
+  }
+  if (typeof setImmediate === "function") {
+    id = setImmediate(run);
+    return () => typeof clearImmediate === "function" && clearImmediate(id);
+  }
+  id = setTimeout(run);
+  return () => clearTimeout(id);
+}
+function createHeap() {
+  let items = [];
+  let length = 0;
+  function down() {
+    let index = 0;
+    let item = items[0];
+    for (let child = 1; child < length; child = 1 + index * 2) {
+      let right = child + 1;
+      index = right < length && items[right]._score < items[child]._score ? right : child;
+      items[index - 1 >> 1] = items[index];
+    }
+    for (let parent = index - 1 >> 1; index > 0 && item._score < items[parent]._score; parent = (index = parent) - 1 >> 1) {
+      items[index] = items[parent];
+    }
+    items[index] = item;
+  }
+  return {
+    add(item) {
+      let index = length++;
+      for (let parent = index - 1 >> 1; index > 0 && item._score < items[parent]._score; parent = (index = parent) - 1 >> 1) {
+        items[index] = items[parent];
+      }
+      items[index] = item;
+    },
+    poll() {
+      if (!length) return;
+      let root = items[0];
+      let last = items[--length];
+      items[length] = void 0;
+      if (length) {
+        items[0] = last;
+        down();
+      }
+      return root;
+    },
+    peek() {
+      return length ? items[0] : void 0;
+    },
+    replaceTop(item) {
+      items[0] = item;
+      down();
+    },
+    clear() {
+      items.length = length = 0;
+    }
+  };
+}
+var INF = Infinity;
+var SPACE_BIT = 1 << 27;
+var noResults = [];
+noResults.total = 0;
+var targetCache = /* @__PURE__ */ new Map();
+var searchCache = /* @__PURE__ */ new Map();
+var simpleMatch = [];
+var strictMatch = [];
+var seen = [];
+var seenAt = [];
+var changes = [];
+var partials = [];
+var spaceScores = [];
+var partIndexes = [];
+var winnerIndexes = [];
+var winnerScores = [];
+var winnerKeys = [];
+var keyTargets = [];
+var keyResults = [];
+var candidateBitOffsets = [];
+var seenGeneration = 0;
+var remappings = {};
+var remapFrom = '\\"`\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\xAB\xBB\u2039\u203A\u2010\u2013\u2014\u2212\u2044\u2215\u2026\xF8\xD8\u0142\u0141\u0111\u0110\xF0\xD0\u0131\u0127\u0126\u0167\u0166';
+var remapTo = "/''''''''''''''----//.oOlLdDdDihHtT";
+for (let i = 0; i < remapFrom.length; i++) remappings[remapFrom[i]] = remapTo[i];
+var customAsciiRemappings = false;
+var heap = createHeap();
+var noTarget = prepTarget("");
+var prunedMatch = {};
+var fuzzysort_default = { single, go, highlight, score, remap, prepare, snapshot, cleanup };
+
+// src/vendor/dsh-util-text-search/index.ts
+var FUZZY_PREFIX = 4;
+var FUZZY_SUBSTRING = 3;
+var FUZZY_SUBSEQUENCE = 2;
+var SUBSTRING = 1;
+var WORD_CHAR = /[\p{L}\p{N}]/u;
+var UPPER = /\p{Lu}/u;
+var LOWER = /\p{Ll}/u;
+var UNSPACED = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]/u;
+function codePointAt(text, index) {
+  return String.fromCodePoint(text.codePointAt(index));
+}
+function codePointBefore(text, index) {
+  const low = text.charCodeAt(index - 1);
+  const start = low >= 56320 && low <= 57343 && index >= 2 ? index - 2 : index - 1;
+  return codePointAt(text, start);
+}
+function wordStart(text, index) {
+  if (index === 0) return true;
+  const char = codePointAt(text, index);
+  const previous = codePointBefore(text, index);
+  return !WORD_CHAR.test(previous) || UNSPACED.test(char) || UPPER.test(char) && LOWER.test(previous);
+}
+var PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+var DIACRITIC = /[\u0300-\u036f]/gu;
+var STROKED = {
+  "\xF8": "o",
+  "\xD8": "O",
+  "\u0142": "l",
+  "\u0141": "L",
+  "\u0111": "d",
+  "\u0110": "D",
+  "\xF0": "d",
+  "\xD0": "D",
+  "\u0131": "i",
+  "\u0127": "h",
+  "\u0126": "H",
+  "\u0167": "t",
+  "\u0166": "T"
+};
+var STROKED_CHAR = /[øØłŁđĐðÐıħĦŧŦ]/gu;
+function strip(value) {
+  if (PRINTABLE_ASCII.test(value)) return value;
+  return value.normalize("NFKD").replace(DIACRITIC, "").normalize("NFKC").replace(STROKED_CHAR, (char) => STROKED[char]);
+}
+function fold(value) {
+  return strip(value).toLowerCase();
+}
+function prepareKeys(keys, reuse, into) {
+  const fuzzy = (keys.fuzzy ?? []).flatMap((value) => {
+    if (value === void 0 || value === "") return [];
+    let name = into.fuzzy.get(value) ?? reuse?.fuzzy.get(value);
+    if (name === void 0) {
+      const stripped = strip(value);
+      name = { stripped, folded: stripped.toLowerCase(), starts: void 0, tails: /* @__PURE__ */ new Map() };
+    }
+    into.fuzzy.set(value, name);
+    return [name];
+  });
+  const substring = (keys.substring ?? []).flatMap((value) => {
+    if (value === void 0 || value === "") return [];
+    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? fold(value);
+    into.substring.set(value, folded);
+    return [folded];
+  });
+  return { fuzzy, substring };
+}
+function build(items, keys, reuse) {
+  const preparations = { fuzzy: /* @__PURE__ */ new Map(), substring: /* @__PURE__ */ new Map() };
+  return { keys: items.map((item) => prepareKeys(keys(item), reuse, preparations)), preparations };
+}
+function inOrder(term, text) {
+  let at = 0;
+  for (const char of term) {
+    at = text.indexOf(char, at);
+    if (at === -1) return false;
+    at += char.length;
+  }
+  return true;
+}
+function fuzzyNameScore(term, name) {
+  if (!inOrder(term.folded, name.folded)) return void 0;
+  if (name.starts === void 0) {
+    const starts = [];
+    let index = 0;
+    for (const char of name.stripped) {
+      if (wordStart(name.stripped, index)) starts.push(index);
+      index += char.length;
+    }
+    name.starts = starts;
+  }
+  const first = codePointAt(term.stripped, 0).toLowerCase();
+  let best;
+  for (const start of name.starts) {
+    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue;
+    let tail = name.tails.get(start);
+    if (tail === void 0) {
+      tail = fuzzysort_default.prepare(name.stripped.slice(start));
+      name.tails.set(start, tail);
+    }
+    const result = fuzzysort_default.single(term.stripped, tail);
+    if (result !== null && wordStart(name.stripped, start + result.indexes[0])) {
+      best = best === void 0 ? result.score : Math.max(best, result.score);
+    }
+  }
+  return best;
+}
+function termScore(term, keys) {
+  let best;
+  const take = (score2) => {
+    best = best === void 0 ? score2 : Math.max(best, score2);
+  };
+  for (const name of keys.fuzzy) {
+    const at = name.folded.indexOf(term.folded);
+    if (at === 0) take(FUZZY_PREFIX);
+    else if (at > 0) take(FUZZY_SUBSTRING);
+    else {
+      const score2 = fuzzyNameScore(term, name);
+      if (score2 !== void 0) take(FUZZY_SUBSEQUENCE + Math.min(score2, 0.99));
+    }
+  }
+  for (const text of keys.substring) {
+    if (text.includes(term.folded)) take(SUBSTRING);
+  }
+  return best;
+}
+var TextSearchIndex = class _TextSearchIndex {
+  #items;
+  #keys;
+  #preparations;
+  /**
+   * Prepare every key of every item.
+   * @param items - candidates in their display order, which ties keep.
+   * @param keys - the search text of one item, called once per item here.
+   */
+  constructor(items, keys) {
+    const built = build(items, keys, void 0);
+    this.#items = items;
+    this.#keys = built.keys;
+    this.#preparations = built.preparations;
+  }
+  /**
+   * Build the index of a changed list. Items added, removed, reordered, or
+   * changed are all expressed by the complete new list; a key string that this
+   * index already prepared is reused instead of prepared again, and strings no
+   * item uses any more are not carried over. This index stays valid.
+   * @param items - the complete new list in display order.
+   * @param keys - the search text of one item, called once per item here.
+   * @returns a new index over `items`.
+   */
+  update(items, keys) {
+    const next = new _TextSearchIndex([], keys);
+    const built = build(items, keys, this.#preparations);
+    next.#items = items;
+    next.#keys = built.keys;
+    next.#preparations = built.preparations;
+    return next;
+  }
+  /**
+   * Filter and rank the indexed items by a query.
+   * @param query - the user's search text.
+   * @returns the build list itself when the query is blank or holds only
+   * combining marks; otherwise the items matching every query term, best total
+   * score first and build order on ties.
+   */
+  search(query) {
+    const terms = query.trim().split(/\s+/u).map((term) => ({ stripped: strip(term), folded: fold(term) })).filter((term) => term.folded !== "");
+    if (terms.length === 0) return this.#items;
+    const ranked = [];
+    this.#keys.forEach((itemKeys, index) => {
+      let score2 = 0;
+      for (const term of terms) {
+        const hit = termScore(term, itemKeys);
+        if (hit === void 0) return;
+        score2 += hit;
+      }
+      ranked.push({ index, score: score2 });
+    });
+    ranked.sort((left, right) => right.score - left.score || left.index - right.index);
+    return ranked.map((entry) => this.#items[entry.index]);
+  }
+};
+
+// src/vendor/dsh-util-values/partial-json.ts
+var SIMPLE_ESCAPES = {
+  '"': '"',
+  "\\": "\\",
+  "/": "/",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "	"
+};
+var CONTENT_ESCAPE = /[\\\u0000-\u001f]/u;
+function isWhitespace(c) {
+  return c === " " || c === "\n" || c === "\r" || c === "	";
+}
+function isHex(c) {
+  return c >= "0" && c <= "9" || c >= "a" && c <= "f" || c >= "A" && c <= "F";
+}
+var PartialArguments = class _PartialArguments {
+  /** The view of a call with no arguments available. */
+  static EMPTY = _PartialArguments.fromObject({});
+  /**
+   * View finished argument text without scanning it until a reader asks.
+   * @param text - the complete argument JSON text.
+   * @returns a sealed view.
+   */
+  static fromText(text) {
+    const view = new _PartialArguments();
+    view.append(text);
+    view.sealed = true;
+    return view;
+  }
+  /**
+   * View an already parsed argument payload, such as a PTC dispatch object.
+   * @param value - the parsed argument value.
+   * @returns a sealed view; a non-object payload has no fields.
+   */
+  static fromObject(value) {
+    const view = new _PartialArguments();
+    view.object = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+    view.sealed = true;
+    return view;
+  }
+  /**
+   * The source: text so far or a parsed object, plus whether it can still grow.
+   * These are the only enumerable fields, so two views over the same source
+   * compare equal structurally however far each has been read.
+   */
+  chunks = [];
+  object;
+  sealed = false;
+  // Scan progress, located fields, and remembered reads are caches over the source.
+  #ends = [];
+  #size = 0;
+  #consumed = 0;
+  #mode = "root";
+  #escape = false;
+  #keyStart = 0;
+  #keyEscaped = false;
+  #key = "";
+  #current = null;
+  #nestedEnds = [];
+  #nestedInString = false;
+  #invalidAt;
+  #invalidValue = false;
+  #entries = /* @__PURE__ */ new Map();
+  #order = [];
+  #reads = /* @__PURE__ */ new Map();
+  /** Whether this view rejects further appends; does not scan text or register reads. */
+  get isSealed() {
+    return this.sealed;
+  }
+  /** Whether indexing or a content read found invalid JSON; unread value contents are not validated. */
+  get invalid() {
+    this.scan();
+    return this.#mode === "invalid" || this.#invalidValue;
+  }
+  /**
+   * Retain streamed argument text without scanning or comparing observed answers.
+   * @param fragment - the text following every fragment appended before.
+   */
+  append(fragment) {
+    if (this.sealed) throw new Error("PartialArguments: cannot append to a sealed view");
+    if (fragment.length === 0) return;
+    this.chunks.push(fragment);
+    this.#size += fragment.length;
+    this.#ends.push(this.#size);
+  }
+  /**
+   * Reconcile a streamed prefix with authoritative complete text without joining the fragments.
+   * @param text - the final argument text, which replaces missing or conflicting deltas.
+   * @returns this view sealed with its caches retained when every character matches; otherwise a new sealed view.
+   */
+  settle(text) {
+    if (this.object !== void 0 || text.length !== this.#size) return _PartialArguments.fromText(text);
+    let offset = 0;
+    for (const chunk of this.chunks) {
+      if (!text.startsWith(chunk, offset)) return _PartialArguments.fromText(text);
+      offset += chunk.length;
+    }
+    this.chunks = text.length === 0 ? [] : [text];
+    this.#ends = text.length === 0 ? [] : [text.length];
+    this.sealed = true;
+    return this;
+  }
+  /**
+   * Compare observed answers and advance their publication baseline. Unread views remain unscanned.
+   * @returns whether any observed answer changed since its first read or the preceding refresh.
+   */
+  refresh() {
+    if (this.#reads.size === 0) return false;
+    this.scan();
+    let changed = false;
+    let completions = false;
+    for (const read of this.#reads.values()) {
+      if (read.completion) {
+        completions = true;
+        continue;
+      }
+      changed = this.refreshRead(read) || changed;
+    }
+    if (completions) {
+      for (const read of this.#reads.values()) if (read.completion) changed = this.refreshRead(read) || changed;
+    }
+    if (this.sealed) this.#reads.clear();
+    return changed;
+  }
+  refreshRead(read) {
+    const now = read.answer();
+    if (Object.is(now, read.last)) return false;
+    read.last = now;
+    return true;
+  }
+  /**
+   * Check whether no further fields can arrive.
+   * @returns whether the outer object closed, indexing failed, or the view is sealed; unread values are not validated.
+   */
+  closed() {
+    return this.remember("closed", "", () => this.closedNow());
+  }
+  /**
+   * List discovered fields in first-appearance order.
+   * @returns top-level keys seen so far, in first-appearance order.
+   */
+  keys() {
+    return this.remember("keys", "", () => this.keysNow(), (keys) => keys.length);
+  }
+  /**
+   * Check whether a top-level field has appeared.
+   * @param key - argument name.
+   * @returns whether the field has appeared (a string opened or another value began).
+   */
+  has(key) {
+    return this.remember("has", key, () => this.hasNow(key));
+  }
+  /**
+   * Check whether a field's closing delimiter has arrived, without validating its contents.
+   * @param key - argument name.
+   * @returns whether its delimiter arrived and no content reader has reported an error for this value.
+   */
+  complete(key) {
+    return this.remember("complete", key, () => this.completeNow(key));
+  }
+  /**
+   * Read string length without materializing its text.
+   * @param key - argument name.
+   * @param options - change granularity for a streaming string.
+   * @returns decoded UTF-16 length of the string field so far; undefined when absent or not a string.
+   */
+  stringLength(key, options) {
+    const step = Math.max(1, Math.floor(options?.step ?? 1));
+    const offset = options?.offset ?? 0;
+    return this.remember(
+      `length:${step}:${offset}`,
+      key,
+      () => this.lengthNow(key),
+      (length) => length === void 0 ? void 0 : Math.ceil((length + offset) / step)
+    );
+  }
+  /**
+   * Check a string against a decoded UTF-16 length limit without materializing it.
+   * @param key - argument name.
+   * @param maxLength - decoded UTF-16 limit, floored to at least zero.
+   * @returns whether the string is longer than the limit; false when absent or not a string.
+   */
+  stringExceeds(key, maxLength) {
+    const limit = Math.max(0, Math.floor(maxLength));
+    return this.remember(
+      `exceeds:${limit}`,
+      key,
+      () => (this.lengthNow(key, limit + 1) ?? 0) > limit
+    );
+  }
+  /**
+   * Read a decoded string, including a streaming prefix.
+   * @param key - argument name.
+   * @returns the string field's decoded text so far; undefined when absent or not a string.
+   */
+  text(key) {
+    return this.remember("text", key, () => this.textNow(key));
+  }
+  /**
+   * Read at most the first decoded UTF-16 units of a string.
+   * @param key - argument name.
+   * @param maxLength - maximum decoded UTF-16 length, floored to at least one.
+   * @returns the bounded string prefix; undefined when absent or not a string.
+   */
+  textPrefix(key, maxLength) {
+    const limit = Math.max(1, Math.floor(maxLength));
+    return this.remember(
+      `prefix:${limit}`,
+      key,
+      () => this.textPrefixNow(key, limit)
+    );
+  }
+  /**
+   * Read a completed non-string argument.
+   * @param key - argument name.
+   * @returns the parsed non-string value once it closed; undefined while open, absent, or a string.
+   */
+  value(key) {
+    return this.remember("value", key, () => this.valueNow(key));
+  }
+  /** Answer a question and, on a streaming view, remember it for change detection. */
+  remember(kind, key, read, comparison) {
+    this.scan();
+    const result = read();
+    if (!this.sealed) {
+      const id = `${kind}/${key}`;
+      if (!this.#reads.has(id)) {
+        this.#reads.set(id, {
+          completion: kind === "complete",
+          answer: comparison === void 0 ? read : () => comparison(read()),
+          last: comparison === void 0 ? result : comparison(result)
+        });
+      }
+    }
+    return result;
+  }
+  closedNow() {
+    return this.sealed || this.#mode === "closed" || this.#mode === "invalid";
+  }
+  keysNow() {
+    return this.object === void 0 ? this.#order : Object.keys(this.object);
+  }
+  hasNow(key) {
+    return this.object === void 0 ? this.#entries.has(key) : Object.hasOwn(this.object, key);
+  }
+  completeNow(key) {
+    if (this.object !== void 0) return Object.hasOwn(this.object, key);
+    const entry = this.#entries.get(key);
+    return entry !== void 0 && entry.end >= 0 && (entry.kind === "string" ? entry.invalidAt === void 0 : !entry.invalid);
+  }
+  lengthNow(key, limit = Number.POSITIVE_INFINITY) {
+    if (this.object !== void 0) {
+      const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
+      return typeof field === "string" ? field.length : void 0;
+    }
+    const entry = this.#entries.get(key);
+    if (entry?.kind !== "string") return void 0;
+    if (entry.text !== void 0 && entry.text.at === entry.end) return entry.text.length;
+    const read = entry.length ??= { at: entry.start, length: 0, text: "" };
+    this.readString(entry, read, limit, false);
+    return read.length;
+  }
+  textNow(key) {
+    if (this.object !== void 0) {
+      const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
+      return typeof field === "string" ? field : void 0;
+    }
+    const entry = this.#entries.get(key);
+    if (entry?.kind !== "string") return void 0;
+    if (entry.text === void 0 && entry.end >= 0 && entry.needsDecoding && entry.invalidAt === void 0) {
+      let text;
+      try {
+        text = JSON.parse(`"${this.slice(entry.start, entry.end)}"`);
+      } catch (_error) {
+      }
+      if (text !== void 0) entry.text = { at: entry.end, length: text.length, text };
+    }
+    const read = entry.text ??= { at: entry.start, length: 0, text: "" };
+    this.readString(entry, read, Number.POSITIVE_INFINITY, true);
+    return read.text;
+  }
+  textPrefixNow(key, maxLength) {
+    if (this.object !== void 0) {
+      const field = Object.hasOwn(this.object, key) ? this.object[key] : void 0;
+      return typeof field === "string" ? field.slice(0, maxLength) : void 0;
+    }
+    const entry = this.#entries.get(key);
+    if (entry?.kind !== "string") return void 0;
+    const prefixes = entry.prefixes ??= /* @__PURE__ */ new Map();
+    let read = prefixes.get(maxLength);
+    if (read === void 0) {
+      read = { at: entry.start, length: 0, text: "" };
+      prefixes.set(maxLength, read);
+    }
+    this.readString(entry, read, maxLength, true);
+    return read.text;
+  }
+  valueNow(key) {
+    if (this.object !== void 0) {
+      if (!Object.hasOwn(this.object, key)) return void 0;
+      const field = this.object[key];
+      return typeof field === "string" ? void 0 : field;
+    }
+    const entry = this.#entries.get(key);
+    if (entry?.kind !== "value" || entry.end < 0 || entry.invalid) return void 0;
+    if (entry.parsed === void 0) {
+      try {
+        entry.parsed = JSON.parse(this.slice(entry.start, entry.end));
+      } catch (_error) {
+        entry.invalid = true;
+        this.#invalidValue = true;
+      }
+    }
+    return entry.parsed;
+  }
+  chunkAt(at) {
+    let low = 0;
+    let high = this.#ends.length;
+    while (low < high) {
+      const mid = low + high >>> 1;
+      if (this.#ends[mid] <= at) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+  /** Materialize only a requested range, never the cumulative source. */
+  slice(start, end) {
+    if (start >= end) return "";
+    const first = this.chunkAt(start);
+    const last = this.chunkAt(end - 1);
+    const base = first === 0 ? 0 : this.#ends[first - 1];
+    if (first === last) return this.chunks[first].slice(start - base, end - base);
+    const parts = [this.chunks[first].slice(start - base)];
+    for (let i = first + 1; i < last; i++) parts.push(this.chunks[i]);
+    parts.push(this.chunks[last].slice(0, end - this.#ends[last - 1]));
+    return parts.join("");
+  }
+  readString(entry, read, limit, materialize2) {
+    const end = Math.min(
+      entry.end < 0 ? this.#consumed : entry.end,
+      entry.invalidAt ?? Number.POSITIVE_INFINITY,
+      this.#invalidAt ?? Number.POSITIVE_INFINITY
+    );
+    if (!entry.needsDecoding) {
+      const length = Math.min(end - read.at, limit - read.length);
+      if (length <= 0) return;
+      if (materialize2) read.text += this.slice(read.at, read.at + length);
+      read.at += length;
+      read.length += length;
+      return;
+    }
+    let chunkIndex = this.chunkAt(read.at);
+    while (read.at < end && read.length < limit) {
+      const base = chunkIndex === 0 ? 0 : this.#ends[chunkIndex - 1];
+      const chunk = this.chunks[chunkIndex];
+      const remaining = chunk.slice(read.at - base, Math.min(chunk.length, end - base));
+      const boundary = remaining.search(CONTENT_ESCAPE);
+      const length = Math.min(boundary < 0 ? remaining.length : boundary, limit - read.length);
+      if (length > 0) {
+        if (materialize2) read.text += remaining.slice(0, length);
+        read.at += length;
+        read.length += length;
+        if (read.at === base + chunk.length) chunkIndex++;
+        continue;
+      }
+      const type = remaining.length > 1 ? remaining[1] : read.at + 1 < end ? this.chunks[chunkIndex + 1][0] : void 0;
+      let decoded;
+      let width = 2;
+      if (remaining[0] === "\\" && type === void 0 && entry.end < 0) return;
+      if (remaining[0] === "\\" && type === "u") {
+        const hex = this.slice(read.at + 2, Math.min(end, read.at + 6));
+        let valid = true;
+        for (let i = 0; i < hex.length; i++) if (!isHex(hex[i])) valid = false;
+        if (valid) {
+          if (hex.length < 4 && entry.end < 0) return;
+          if (hex.length === 4) decoded = String.fromCharCode(Number.parseInt(hex, 16));
+        }
+        width = 6;
+      } else if (remaining[0] === "\\" && type !== void 0) {
+        decoded = SIMPLE_ESCAPES[type];
+      }
+      if (decoded === void 0) {
+        entry.invalidAt = read.at;
+        this.#invalidValue = true;
+        return;
+      }
+      if (materialize2) read.text += decoded;
+      read.length++;
+      read.at += width;
+      while (chunkIndex < this.chunks.length && read.at >= this.#ends[chunkIndex]) chunkIndex++;
+    }
+  }
+  /** Locate new field ranges without decoding or parsing their contents. */
+  scan() {
+    if (this.object !== void 0 || this.#consumed === this.#size) return;
+    for (let i = this.chunkAt(this.#consumed); i < this.chunks.length && this.#invalidAt === void 0; i++) {
+      const pending = this.chunks[i];
+      const base = i === 0 ? 0 : this.#ends[i - 1];
+      for (let index = this.#consumed - base; index < pending.length && this.#mode !== "invalid"; index++) {
+        if (this.#mode === "string" || this.#mode === "nested" && this.#nestedInString) {
+          const end = this.stringBoundary(pending, index);
+          this.#consumed += end - index;
+          index = end;
+          if (index === pending.length) break;
+        }
+        this.step(pending[index], this.#consumed);
+        this.#consumed++;
+      }
+    }
+  }
+  /** Only raw quotes and their preceding backslash runs can terminate a string. */
+  stringBoundary(fragment, start) {
+    let at = start;
+    while (true) {
+      const quote = fragment.indexOf('"', at);
+      const end = quote < 0 ? fragment.length : quote;
+      if (this.#mode === "string") {
+        const entry = this.#current;
+        if (!entry.needsDecoding && CONTENT_ESCAPE.test(fragment.slice(at, end))) entry.needsDecoding = true;
+      }
+      let slashStart = end;
+      while (slashStart > at && fragment[slashStart - 1] === "\\") slashStart--;
+      const escaped = (end - slashStart) % 2 === 1 !== (slashStart === at && this.#escape);
+      this.#escape = quote < 0 && escaped;
+      if (quote < 0 || !escaped) return end;
+      at = quote + 1;
+    }
+  }
+  step(c, at) {
+    switch (this.#mode) {
+      case "root":
+        if (isWhitespace(c)) return;
+        if (c === "{") {
+          this.#mode = "key-or-end";
+          return;
+        }
+        this.fail();
+        return;
+      case "key-or-end":
+        if (isWhitespace(c)) return;
+        if (c === "}") {
+          this.#mode = "closed";
+          return;
+        }
+        if (c === '"') {
+          this.beginKey(at);
+          return;
+        }
+        this.fail();
+        return;
+      case "key-only":
+        if (isWhitespace(c)) return;
+        if (c === '"') {
+          this.beginKey(at);
+          return;
+        }
+        this.fail();
+        return;
+      case "key":
+        this.stepKey(c, at);
+        return;
+      case "colon":
+        if (isWhitespace(c)) return;
+        if (c === ":") {
+          this.#mode = "value";
+          return;
+        }
+        this.fail();
+        return;
+      case "value":
+        this.beginValue(c, at);
+        return;
+      case "string": {
+        const entry = this.#current;
+        entry.end = at;
+        this.#current = null;
+        this.#mode = "comma-or-end";
+        return;
+      }
+      case "scalar":
+        this.stepScalar(c, at);
+        return;
+      case "nested":
+        this.stepNested(c, at);
+        return;
+      case "comma-or-end":
+        if (isWhitespace(c)) return;
+        if (c === ",") {
+          this.#mode = "key-only";
+          return;
+        }
+        if (c === "}") {
+          this.#mode = "closed";
+          return;
+        }
+        this.fail();
+        return;
+      case "closed":
+        if (isWhitespace(c)) return;
+        this.fail();
+        return;
+      /* v8 ignore next 2 -- scan() stops stepping once the view is invalid. */
+      case "invalid":
+        return;
+      /* v8 ignore next 2 -- Every scanner mode has a handler above. */
+      default:
+        assertNever(this.#mode);
+    }
+  }
+  fail() {
+    this.#invalidAt = this.#consumed;
+    this.#mode = "invalid";
+    this.#current = null;
+  }
+  beginKey(at) {
+    this.#mode = "key";
+    this.#keyStart = at + 1;
+    this.#keyEscaped = false;
+    this.#escape = false;
+  }
+  stepKey(c, at) {
+    if (c < " ") {
+      this.fail();
+      return;
+    }
+    if (this.#escape) {
+      this.#escape = false;
+      return;
+    }
+    if (c === "\\") {
+      this.#escape = true;
+      this.#keyEscaped = true;
+      return;
+    }
+    if (c !== '"') return;
+    const raw = this.slice(this.#keyStart, at);
+    if (this.#keyEscaped) {
+      try {
+        this.#key = JSON.parse(`"${raw}"`);
+      } catch (_error) {
+        this.fail();
+        return;
+      }
+    } else {
+      this.#key = raw;
+    }
+    this.#mode = "colon";
+  }
+  open(entry) {
+    if (!this.#entries.has(this.#key)) this.#order.push(this.#key);
+    this.#entries.set(this.#key, entry);
+    this.#current = entry;
+  }
+  beginValue(c, at) {
+    if (isWhitespace(c)) return;
+    if (c === '"') {
+      this.open({
+        kind: "string",
+        start: at + 1,
+        end: -1,
+        needsDecoding: false,
+        invalidAt: void 0,
+        length: void 0,
+        text: void 0,
+        prefixes: void 0
+      });
+      this.#escape = false;
+      this.#mode = "string";
+      return;
+    }
+    if (c === "}" || c === "," || c === ":" || c === "]") {
+      this.fail();
+      return;
+    }
+    this.open({ kind: "value", start: at, end: -1, parsed: void 0, invalid: false });
+    if (c === "{" || c === "[") {
+      this.#mode = "nested";
+      this.#nestedEnds = [c === "{" ? "}" : "]"];
+      this.#nestedInString = false;
+      this.#escape = false;
+      return;
+    }
+    this.#mode = "scalar";
+  }
+  stepScalar(c, at) {
+    if (c !== "," && c !== "}" && !isWhitespace(c)) return;
+    this.closeValue(at);
+    this.#mode = c === "," ? "key-only" : c === "}" ? "closed" : "comma-or-end";
+  }
+  stepNested(c, at) {
+    if (this.#nestedInString) {
+      this.#nestedInString = false;
+      return;
+    }
+    if (c === '"') {
+      this.#nestedInString = true;
+      return;
+    }
+    if (c === "{" || c === "[") {
+      this.#nestedEnds.push(c === "{" ? "}" : "]");
+      return;
+    }
+    if (c === "}" || c === "]") {
+      if (this.#nestedEnds.pop() !== c) {
+        this.fail();
+        return;
+      }
+      if (this.#nestedEnds.length === 0) {
+        this.closeValue(at + 1);
+        this.#mode = "comma-or-end";
+      }
+    }
+  }
+  closeValue(end) {
+    const entry = this.#current;
+    entry.end = end;
+    this.#current = null;
+  }
+};
+
+// src/vendor/dsh-util-values/index.ts
+function assertNever(value, context) {
+  const rendered = JSON.stringify(value) ?? String(value);
+  throw new Error(`unreachable variant${context ? ` in ${context}` : ""}: ${rendered}`);
+}
+
+// src/vendor/dsh-util-workspace-path/index.ts
+function isWindowsStylePath(value) {
+  return /^[A-Za-z]:[/\\]/.test(value) || value.startsWith("\\\\");
+}
+function abbreviateHomePath(path, home) {
+  if (home === void 0 || home === "") return path;
+  if (isWindowsStylePath(path) || isWindowsStylePath(home)) return path;
+  const root = home.replace(/\/+$/, "");
+  if (root === "" || root === "/") return path;
+  if (path.replace(/\/+$/, "") === root) return "~";
+  if (path.startsWith(`${root}/`)) return `~${path.slice(root.length)}`;
+  return path;
+}
+function workspaceTitleOf(path) {
+  const trimmed = path.replace(/[/\\]+$/, "");
+  const separator = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return trimmed.slice(separator + 1);
+}
+
+// src/vendor/workspace/tree.ts
+var UNGROUPED_KEY = "";
+function owningGroupKey(workspaces, sessionId) {
+  return workspaces.find((workspace) => workspace.sessionIds.includes(sessionId))?.workspaceId ?? UNGROUPED_KEY;
+}
+function currentRowSessionId(list) {
+  let session = Object.values(list.byId).find((row) => (row.retainedBy.mainView ?? 0) > 0);
+  const seen2 = /* @__PURE__ */ new Set();
+  while ((session?.origin === "subagent" || session?.origin === "side") && session.parentId !== void 0 && !seen2.has(session.id)) {
+    seen2.add(session.id);
+    const parent = list.byId[session.parentId];
+    if (parent === void 0) break;
+    session = parent;
+  }
+  return session?.id;
+}
+function workspaceLabel(cwd) {
+  if (cwd === void 0 || cwd === "") return "";
+  const base = workspaceTitleOf(cwd);
+  return base !== "" ? base : cwd;
+}
+function orderByRecency(sessionIds, summaries) {
+  return sessionIds.flatMap((id) => {
+    const summary = summaries[id];
+    if (summary === void 0) return [];
+    return [{ id, rank: summary.updatedAt }];
+  }).sort((a, b) => {
+    if (a.rank !== b.rank) return b.rank - a.rank;
+    return a.id < b.id ? -1 : 1;
+  }).map((member) => member.id);
+}
+function reconcileManualOrder(memberIds, savedOrder, summaries, rowState) {
+  const members = new Map(memberIds.map((id) => [id, id]));
+  const included = /* @__PURE__ */ new Set();
+  const ordered = [];
+  for (const key of savedOrder ?? []) {
+    const id = members.get(key);
+    if (id === void 0 || included.has(key)) continue;
+    ordered.push(id);
+    included.add(key);
+  }
+  const archived = new Set(rowState?.archivedSessionIds);
+  const pins = [];
+  for (const sessionId of rowState?.pinnedSessionIds ?? []) {
+    const id = members.get(sessionId);
+    if (id === void 0 || included.has(id) || archived.has(id) || summaries[id] === void 0) continue;
+    pins.push(id);
+    included.add(id);
+  }
+  const ordinary = [];
+  const archives = [];
+  for (const id of orderByRecency([...members.values()].filter((id2) => !included.has(id2)), summaries)) {
+    if (archived.has(id)) archives.push(id);
+    else ordinary.push(id);
+  }
+  return [...pins, ...ordered, ...ordinary, ...archives];
+}
+function pinCurrentBlank(order, currentBlank) {
+  if (currentBlank === void 0) return [...order];
+  return [currentBlank, ...order.filter((id) => id !== currentBlank)];
+}
+function sessionVisible(session, current, archived, archivedFilter) {
+  if (session.origin === "subagent" || session.origin === "side") return false;
+  if (session.blank && session.id !== current) return false;
+  switch (archivedFilter) {
+    case "default":
+      return !archived.has(session.id);
+    case "show":
+      return true;
+    case "only":
+      return archived.has(session.id);
+    /* v8 ignore next 2 -- closed-union backstop; only reached if the filter is forged */
+    default:
+      return assertNever(archivedFilter);
+  }
+}
+function sectionMembers(members, pinned, archived) {
+  const placeholders = [];
+  const leading = [];
+  const rest = [];
+  for (const member of members) {
+    if (member.blank) placeholders.push(member);
+    else if (!archived.has(member.id) && pinned.has(member.id)) leading.push(member);
+    else rest.push(member);
+  }
+  return [...placeholders, ...leading, ...rest];
+}
+function sessionTitle(session) {
+  return session.blank ? "" : session.title?.trim() ?? "";
+}
+function buildGroup(key, workspaceId, cwd, createdAt, label, members) {
+  return { key, workspaceId, cwd, createdAt, label, sessions: [...members] };
+}
+function orderedUngrouped(members, stored, summaries) {
+  const byId = new Map(members.map((session) => [session.id, session]));
+  const ids = stored === void 0 ? orderByRecency(members.map((session) => session.id), summaries) : reconcileManualOrder(members.map((session) => session.id), stored, summaries);
+  return ids.flatMap((id) => {
+    const session = byId.get(id);
+    return session === void 0 ? [] : [session];
+  });
+}
+function groupByWorkspace(list, workspaces, archived, archivedFilter, ungroupedOrder) {
+  const current = currentRowSessionId(list);
+  const groups = [];
+  const accounted = /* @__PURE__ */ new Set();
+  for (const workspace of workspaces) {
+    const members = [];
+    for (const id of workspace.sessionIds) {
+      const summary = list.byId[id];
+      if (summary === void 0) continue;
+      accounted.add(id);
+      if (!sessionVisible(summary, current, archived, archivedFilter)) continue;
+      members.push(summary);
+    }
+    if (archivedFilter === "only" && members.length === 0) continue;
+    groups.push(buildGroup(
+      workspace.workspaceId,
+      workspace.workspaceId,
+      workspace.path,
+      Date.parse(workspace.createdAt),
+      workspace.title,
+      members
+    ));
+  }
+  const stray = list.ids.map((id) => list.byId[id]).filter((s) => s !== void 0 && !accounted.has(s.id) && sessionVisible(s, current, archived, archivedFilter));
+  if (stray.length > 0) {
+    groups.push(buildGroup(
+      UNGROUPED_KEY,
+      void 0,
+      void 0,
+      void 0,
+      "",
+      orderedUngrouped(stray, ungroupedOrder, list.byId)
+    ));
+  }
+  return groups;
+}
+function visiblePendingKind(kind) {
+  switch (kind) {
+    case "approval":
+    case "plan-review":
+    case "question":
+      return kind;
+    default:
+      return void 0;
+  }
+}
+function runningChildCount(list, parentId, statuses) {
+  return list.projectionsBySession[parentId]?.values.subagentCatalog?.reduce(
+    (count, child) => count + ((statuses.get(child.id)?.running ?? list.byId[child.id]?.running) === true ? 1 : 0),
+    0
+  ) ?? 0;
+}
+function sessionNode(s, list, statuses, pinned, archived) {
+  const status = statuses.get(s.id);
+  const pendingInteraction = visiblePendingKind(status?.pendingInteraction?.kind);
+  const root = selectSessionDirectory(list, s.id);
+  return {
+    id: s.id,
+    title: sessionTitle(s),
+    blank: s.blank,
+    running: status?.running ?? s.running,
+    runningSubagentCount: runningChildCount(list, s.id, statuses),
+    completed: status?.completionUnread === true,
+    failed: status?.completionFailed === true,
+    pinned: !archived.has(s.id) && pinned.has(s.id),
+    archived: archived.has(s.id),
+    updatedAt: s.updatedAt,
+    ...root === void 0 || root === "" ? {} : { cwd: root },
+    ...pendingInteraction === void 0 ? {} : { pendingInteraction }
+  };
+}
+function deriveGroups(list, workspaces, rowState, statuses, view) {
+  const archived = new Set(rowState.archivedSessionIds);
+  const pinned = new Set(rowState.pinnedSessionIds);
+  const expandedGroups = new Set(view.expandedGroups);
+  const current = currentRowSessionId(list);
+  const currentGroup = current === void 0 ? void 0 : owningGroupKey(workspaces, current);
+  const groups = [];
+  for (const g of groupByWorkspace(list, workspaces, archived, rowState.archivedFilter, view.ungroupedOrder)) {
+    const expanded = expandedGroups.has(g.key);
+    groups.push({
+      key: g.key,
+      workspaceId: g.workspaceId,
+      cwd: g.cwd,
+      createdAt: g.createdAt,
+      label: g.label,
+      sessionCount: g.sessions.length,
+      expanded,
+      containsCurrent: g.key === currentGroup,
+      sessions: expanded ? sectionMembers(g.sessions, pinned, archived).map((session) => sessionNode(session, list, statuses, pinned, archived)) : []
+    });
+  }
+  return groups;
+}
+function sessionMemberIds(list) {
+  return visibleSessionIds(list, [], "show");
+}
+function visibleSessionIds(list, archivedSessionIds, archivedFilter) {
+  const archived = new Set(archivedSessionIds);
+  const current = currentRowSessionId(list);
+  return list.ids.filter((id) => {
+    const s = list.byId[id];
+    return s !== void 0 && sessionVisible(s, current, archived, archivedFilter);
+  });
+}
+function deriveFlat(list, sessionIds, rowState, statuses) {
+  const archived = new Set(rowState.archivedSessionIds);
+  const pinned = new Set(rowState.pinnedSessionIds);
+  const current = currentRowSessionId(list);
+  const members = sessionIds.flatMap((id) => {
+    const session = list.byId[id];
+    return session !== void 0 && sessionVisible(session, current, archived, rowState.archivedFilter) ? [session] : [];
+  });
+  return sectionMembers(members, pinned, archived).map((session) => sessionNode(session, list, statuses, pinned, archived));
+}
+function workspaceLabels(workspaces) {
+  const workspaceBySession = /* @__PURE__ */ new Map();
+  for (const workspace of workspaces) {
+    for (const sessionId of workspace.sessionIds) {
+      if (!workspaceBySession.has(sessionId)) workspaceBySession.set(sessionId, workspace.title);
+    }
+  }
+  return (summary) => workspaceBySession.get(summary.id) ?? workspaceLabel(summary.cwd);
+}
+function sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter, previous) {
+  const archived = new Set(archivedSessionIds);
+  const current = currentRowSessionId(list);
+  const labelOf = workspaceLabels(workspaces);
+  const visible = list.ids.filter((id) => {
+    const summary = list.byId[id];
+    return summary !== void 0 && !summary.blank && sessionVisible(summary, current, archived, archivedFilter);
+  });
+  const sessions = orderByRecency(visible, list.byId).map((id) => list.byId[id]);
+  const keys = (summary) => ({ fuzzy: [sessionTitle(summary), labelOf(summary)], substring: [summary.id] });
+  return previous === void 0 ? new TextSearchIndex(sessions, keys) : previous.update(sessions, keys);
+}
+function deriveSearchResults(list, workspaces, query, archivedSessionIds, archivedFilter, statuses, content, limit, index) {
+  if (query.trim() === "") return { items: [], hasMore: false };
+  const archived = new Set(archivedSessionIds);
+  const current = currentRowSessionId(list);
+  const labelOf = workspaceLabels(workspaces);
+  const contentBySession = /* @__PURE__ */ new Map();
+  for (const item of content.items) {
+    if (!contentBySession.has(item.sessionId)) contentBySession.set(item.sessionId, item);
+  }
+  const orderedLocal = index.search(query);
+  const ordered = [];
+  const included = /* @__PURE__ */ new Set();
+  const include = (summary) => {
+    if (included.has(summary.id)) return;
+    included.add(summary.id);
+    ordered.push(summary);
+  };
+  for (const summary of orderedLocal) include(summary);
+  for (const item of content.items) {
+    const summary = list.byId[item.sessionId];
+    if (summary !== void 0 && !summary.blank && sessionVisible(summary, current, archived, archivedFilter)) include(summary);
+  }
+  return {
+    items: ordered.slice(0, limit).map((summary) => {
+      const match = contentBySession.get(summary.id);
+      const status = statuses.get(summary.id);
+      const pendingInteraction = visiblePendingKind(status?.pendingInteraction?.kind);
+      return {
+        id: summary.id,
+        title: sessionTitle(summary),
+        workspace: labelOf(summary),
+        running: status?.running ?? summary.running,
+        runningSubagentCount: runningChildCount(list, summary.id, statuses),
+        ...pendingInteraction === void 0 ? {} : { pendingInteraction },
+        completed: status?.completionUnread === true,
+        failed: status?.completionFailed === true,
+        archived: archived.has(summary.id),
+        ...match === void 0 ? {} : { snippet: match.snippet }
+      };
+    }),
+    hasMore: content.hasMore || ordered.length > limit
+  };
+}
+function folderPath(path) {
+  const windows = /^[A-Za-z]:[/\\]/.test(path) || path.startsWith("\\\\");
+  return (windows ? path.replaceAll("\\", "/") : path).replace(/\/+$/, "");
+}
+function owningParentFolder(path, parents) {
+  const child = folderPath(path);
+  let owner;
+  let length = -1;
+  for (const parent of parents) {
+    const root = folderPath(parent);
+    if (root.length > length && child !== root && child.startsWith(`${root}/`)) {
+      owner = parent;
+      length = root.length;
+    }
+  }
+  return owner;
+}
+
+// src/vendor/workspace/work-recency.ts
+function workTime(row) {
+  if (row === void 0 || row.blank) return 0;
+  return row.projectionValues?.dshRecentWorkSortLastStartAt ?? 0;
+}
+function orderSessionsByWork(ids, rows) {
+  return ids.filter((id) => rows[id] !== void 0).sort((a, b) => workTime(rows[b]) - workTime(rows[a]));
+}
+function workspaceWorkRanks(workspaces, parents, rows, archived) {
+  const ranks = /* @__PURE__ */ new Map();
+  for (const workspace of workspaces) {
+    let rank = 0;
+    for (const id of workspace.sessionIds) {
+      const row = rows[id];
+      if (row === void 0 || row.origin === "subagent" || row.origin === "side" || archived.has(id)) continue;
+      rank = Math.max(rank, workTime(row));
+    }
+    for (let key = workspace.workspaceId; key !== void 0; key = parents.get(key)) {
+      if (rank <= (ranks.get(key) ?? 0)) break;
+      ranks.set(key, rank);
+    }
+  }
+  return ranks;
+}
+function orderWorkspaceSiblings(siblings, ranks) {
+  return [...siblings].sort((a, b) => (ranks.get(b.key) ?? 0) - (ranks.get(a.key) ?? 0));
+}
+
+// src/vendor/workspace/rows/Rows.tsx
+var import_react2 = require("react");
+var import_client2 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+
+// src/vendor/workspace/rows/Rows.module.css
+var Rows_default = {
+  projectRow: "Rows_projectRow",
+  sessionRow: "Rows_sessionRow",
+  selected: "Rows_selected",
+  dragPreview: "Rows_dragPreview",
+  searchResultRow: "Rows_searchResultRow",
+  searchResultHeading: "Rows_searchResultHeading",
+  searchResultTitle: "Rows_searchResultTitle",
+  searchResultMeta: "Rows_searchResultMeta",
+  searchResultWorkspace: "Rows_searchResultWorkspace",
+  searchResultSnippet: "Rows_searchResultSnippet",
+  rowActions: "Rows_rowActions",
+  title: "Rows_title",
+  slot: "Rows_slot",
+  visuallyHidden: "Rows_visuallyHidden",
+  folderActive: "Rows_folderActive",
+  chevron: "Rows_chevron",
+  folder: "Rows_folder",
+  arrow: "Rows_arrow",
+  arrowOpen: "Rows_arrowOpen",
+  projectText: "Rows_projectText",
+  renameInput: "Rows_renameInput",
+  meta: "Rows_meta",
+  time: "Rows_time",
+  pinIndicator: "Rows_pinIndicator",
+  archived: "Rows_archived",
+  dot: "Rows_dot",
+  menuOpen: "Rows_menuOpen",
+  rowQuickActions: "Rows_rowQuickActions",
+  rowResting: "Rows_rowResting",
+  timestamp: "Rows_timestamp",
+  pinnedAction: "Rows_pinnedAction",
+  dropBefore: "Rows_dropBefore",
+  dropAfter: "Rows_dropAfter",
+  hoverContent: "Rows_hoverContent",
+  hoverTitle: "Rows_hoverTitle",
+  hoverPath: "Rows_hoverPath",
+  hoverTime: "Rows_hoverTime",
+  hoverStatus: "Rows_hoverStatus",
+  hoverArchived: "Rows_hoverArchived",
+  iconButton: "Rows_iconButton"
+};
+
+// src/vendor/workspace/rows/Rows.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
+var DRAG_PREVIEW_PROPERTIES = [
+  "--dsh-sidebar-row-padding",
+  "--dsh-sidebar-label-gap",
+  "--dsh-sidebar-paint-inset"
+];
+var SESSION_DRAG_TYPE = "application/x-dsh-session";
+function displayTitle(node, t) {
+  return node.blank ? t("session.new") : node.title || t("session.untitled");
+}
+function timeLabel(updatedAt, now, t) {
+  const { unit, n } = (0, import_client2.relativeTime)(updatedAt, now);
+  return unit === "now" ? t("time.now") : t(`time.${unit}`, { n });
+}
+function hoverTimeLabel(updatedAt, now, t) {
+  const { unit, n } = (0, import_client2.relativeTime)(updatedAt, now);
+  return unit === "now" ? t("time.now") : t("time.ago", { t: t(`time.${unit}`, { n }) });
+}
+function createdLabel(createdAt, t) {
+  const d = new Date(createdAt);
+  const pad2 = (v) => String(v).padStart(2, "0");
+  const date = t("date.ymd", { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() });
+  return t("hover.created", { time: `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` });
+}
+function WorkspaceHoverContent({ label, cwd, createdAt, t }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: Rows_default.hoverContent, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverTitle, children: label }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverPath, children: cwd }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverTime, children: createdLabel(createdAt, t) })
+  ] });
+}
+function rowHalf(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+function ProjectRowItem(props) {
+  const workspaceId = props.group.workspaceId;
+  return workspaceId === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(UngroupedProjectRow, { ...props }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(WorkspaceProjectRow, { ...props, workspaceId });
+}
+function UngroupedProjectRow(props) {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRow, { ...props, actions: { reorder: false } });
+}
+function WorkspaceProjectRow({ workspaceId, ...props }) {
+  const { useWorkspaceAccess } = props;
+  const create = useWorkspaceAccess(workspaceId, "session/create");
+  const actions = {
+    create: create ? () => {
+      props.onCreate(workspaceId);
+    } : void 0,
+    reorder: useWorkspaceAccess(workspaceId, "workspace/insertBefore")
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ProjectRow, { ...props, actions });
+}
+function ProjectRow({
+  group,
+  containsCurrentDescendant = false,
+  onToggle,
+  drag: offeredDrag,
+  home,
+  newShortcut,
+  t,
+  actions,
+  renderFactorySlot,
+  useContextMenuOpener,
+  useContextMenu
+}) {
+  const { getTriggerProps } = useContextMenu();
+  const drag = actions.reorder ? offeredDrag : void 0;
+  const create = actions.create;
+  const row = group;
+  const label = row.workspaceId === void 0 ? t("group.ungrouped") : row.label;
+  const active = containsCurrentDescendant || group.expanded && group.containsCurrent;
+  const menuOpener = (0, import_react2.useId)();
+  const menuOpen = useContextMenuOpener((opener) => opener === menuOpener);
+  const dragPreview = (0, import_client2.useRowDragPreview)(Rows_default.dragPreview, DRAG_PREVIEW_PROPERTIES);
+  const workspaceMenuTarget = row.workspaceId !== void 0 && row.cwd !== void 0 ? { workspaceId: row.workspaceId, path: row.cwd } : void 0;
+  const ownRow = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+    "div",
+    {
+      className: clsx_default(Rows_default.projectRow, menuOpen && Rows_default.menuOpen),
+      "data-row-key": `workspace:${group.key}`,
+      role: "treeitem",
+      "aria-expanded": row.expanded,
+      onClick: onToggle,
+      ...getTriggerProps(workspaceMenuTarget === void 0 ? void 0 : { kind: "workspace", value: { ...workspaceMenuTarget, displayTitle: label } }, void 0, menuOpener),
+      draggable: drag !== void 0,
+      onDragStart: drag === void 0 ? void 0 : (e) => {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", row.key);
+        drag.start();
+        dragPreview.start(e);
+      },
+      onDragEnd: () => {
+        if (dragPreview.clear()) drag?.end();
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: clsx_default(Rows_default.slot, Rows_default.folder, active && Rows_default.folderActive), children: row.expanded ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconFolderOpenRegular, {}) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconFolderCloseRegular, {}) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: clsx_default(Rows_default.slot, Rows_default.chevron), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconTriangleRightFillRegular, { className: clsx_default(Rows_default.arrow, row.expanded && Rows_default.arrowOpen) }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.projectText, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.title, children: label }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.rowActions, children: [
+          workspaceMenuTarget !== void 0 && renderFactorySlot("contextMenu.button", {
+            target: { kind: "workspace", value: { ...workspaceMenuTarget, displayTitle: label } },
+            label: t("actions.workspace.aria", { name: label }),
+            size: "row",
+            opener: menuOpener
+          }),
+          create !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Tooltip, { label: t("actions.newSession"), shortcutKeys: newShortcut?.keys, side: "bottom", align: "end", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            "button",
+            {
+              type: "button",
+              className: Rows_default.iconButton,
+              "aria-keyshortcuts": newShortcut?.aria,
+              "aria-label": t("actions.newSession.aria", { name: label }),
+              onClick: (e) => {
+                e.stopPropagation();
+                create();
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconNewChatOutlineRegular, { size: 14 })
+            }
+          ) })
+        ] })
+      ]
+    }
+  );
+  if (row.createdAt === void 0) return ownRow;
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    import_client2.HoverCard,
+    {
+      anchor: ownRow,
+      content: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        WorkspaceHoverContent,
+        {
+          label: row.label,
+          cwd: row.cwd === void 0 ? void 0 : abbreviateHomePath(row.cwd, home),
+          createdAt: row.createdAt,
+          t
+        }
+      ),
+      openDelayMs: 800,
+      grouped: true,
+      disabled: menuOpen,
+      copyText: row.cwd,
+      copyLabel: t("copy"),
+      copiedLabel: t("hover.copied")
+    }
+  );
+}
+function assertNever2(value) {
+  throw new Error(`unknown pending interaction: ${String(value)}`);
+}
+function sessionStatuses(node, t) {
+  const subagents = node.runningSubagentCount === 0 ? void 0 : {
+    state: "ongoing",
+    label: t(
+      node.runningSubagentCount === 1 ? "status.subagentsRunning.one" : "status.subagentsRunning.other",
+      { n: node.runningSubagentCount }
+    )
+  };
+  let pending;
+  switch (node.pendingInteraction) {
+    case "approval":
+      pending = {
+        state: "warning",
+        label: t("status.waitingApproval"),
+        trailingLabel: t("status.compact.approval")
+      };
+      break;
+    case "plan-review":
+      pending = {
+        state: "warning",
+        label: t("status.planReview"),
+        trailingLabel: t("status.compact.planReview")
+      };
+      break;
+    case "question":
+      pending = {
+        state: "warning",
+        label: t("status.waitingAnswer"),
+        trailingLabel: t("status.compact.answer")
+      };
+      break;
+    case void 0:
+      break;
+    /* v8 ignore next -- closed PendingInteractionStatus union */
+    default:
+      return assertNever2(node.pendingInteraction);
+  }
+  const completion = node.failed ? { state: "error", label: t("status.failed") } : { state: "done", label: t("status.unread") };
+  const unread = node.completed ? [completion] : [];
+  if (pending !== void 0) return subagents === void 0 ? [pending, ...unread] : [pending, subagents, ...unread];
+  if (node.running) {
+    const primary = { state: "ongoing", label: t("status.running") };
+    return subagents === void 0 ? [primary, ...unread] : [primary, subagents, ...unread];
+  }
+  if (subagents !== void 0) return [subagents, ...unread];
+  if (node.completed) return [completion];
+  return [{ state: "idle", label: t("status.idle") }];
+}
+function SessionStatusDots({ statuses }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.StateDot, { state: statuses[0].state }),
+    statuses.map((status) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.visuallyHidden, children: status.label }, status.label))
+  ] });
+}
+function PinnedIndicator({ t }) {
+  const label = t("row.pinned");
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.pinIndicator, role: "img", "aria-label": label, title: label, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconPinFillRegular, { size: 14 }) });
+}
+function SessionHoverContent({ node, cwd, now, renderSlot, t }) {
+  const statuses = sessionStatuses(node.archived ? { ...node, completed: false } : node, t).filter((status) => !(node.archived && status.state === "idle"));
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: Rows_default.hoverContent, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverTitle, children: displayTitle(node, t) }),
+    cwd !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverPath, children: cwd }),
+    !node.blank && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: Rows_default.hoverTime, children: hoverTimeLabel(node.updatedAt, now, t) }),
+    renderSlot("sidebar.session.row.hover", { sessionId: node.id }),
+    statuses.map((status) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: Rows_default.hoverStatus, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.StateDot, { state: status.state }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: status.label })
+    ] }, status.label)),
+    node.archived && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: clsx_default(Rows_default.hoverStatus, Rows_default.hoverArchived), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconArchiveOutlineRegular, { size: 14 }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("row.archived") })
+    ] })
+  ] });
+}
+function SearchResultItem({
+  result,
+  currentId,
+  onOpen,
+  onUnarchive,
+  useSessionAccess,
+  t
+}) {
+  const selected = result.id === currentId;
+  const canUnarchive = useSessionAccess(result.id, "workspace/unarchiveSession");
+  const statuses = sessionStatuses(result, t);
+  const primaryStatus = statuses[0];
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+    "div",
+    {
+      className: clsx_default(Rows_default.searchResultRow, selected && Rows_default.selected, result.archived && Rows_default.archived),
+      role: "treeitem",
+      "aria-selected": selected,
+      "aria-description": result.archived ? t("toast.archivedNotOpenable") : void 0,
+      onClick: () => {
+        onOpen(result.id);
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.searchResultHeading, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.slot, children: !result.archived && primaryStatus.state !== "idle" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(SessionStatusDots, { statuses }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultTitle, children: result.title || t("session.untitled") }),
+          result.archived && canUnarchive && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.rowActions, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Tooltip, { label: t("actions.unarchive"), side: "bottom", align: "end", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            "button",
+            {
+              type: "button",
+              className: Rows_default.iconButton,
+              "aria-label": t("menu.unarchiveSession"),
+              onClick: (e) => {
+                e.stopPropagation();
+                onUnarchive(result.id);
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconUnarchiveOutlineRegular, { size: 14 })
+            }
+          ) }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.searchResultMeta, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultWorkspace, children: result.workspace || t("group.ungrouped") }),
+          result.snippet !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultSnippet, children: result.snippet })
+        ] })
+      ]
+    }
+  );
+}
+function SessionNodeItem({
+  node,
+  currentId,
+  now,
+  onOpen,
+  onRenameRequest,
+  renderSlot,
+  renderFactorySlot,
+  useContextMenuOpener,
+  useContextMenu,
+  onReveal,
+  drag,
+  home,
+  useSessionAccess,
+  t
+}) {
+  const { getTriggerProps } = useContextMenu();
+  const row = node;
+  const title = displayTitle(node, t);
+  const selected = node.id === currentId;
+  const statuses = sessionStatuses(node, t);
+  const primaryStatus = statuses[0];
+  const showStatus = primaryStatus.state !== "idle";
+  const renamable = useSessionAccess(node.id, "session/rename");
+  const reorderable = useSessionAccess(node.id, "workspace/insertSessionBefore");
+  const draggable = !row.blank && !row.archived;
+  const reorderDraggable = draggable && drag !== void 0 && reorderable;
+  const menuOpener = (0, import_react2.useId)();
+  const menuOpen = useContextMenuOpener((opener) => opener === menuOpener);
+  const dragPreview = (0, import_client2.useRowDragPreview)(Rows_default.dragPreview, DRAG_PREVIEW_PROPERTIES);
+  const rowRef = (0, import_react2.useRef)(null);
+  const titleRef = (0, import_react2.useRef)(null);
+  const renameArmed = (0, import_react2.useRef)(false);
+  const disarmRename = (0, import_react2.useRef)(() => {
+    renameArmed.current = false;
+  }).current;
+  const marquee = (0, import_client2.useHoverMarquee)(titleRef, { hold: menuOpen });
+  (0, import_react2.useEffect)(() => {
+    if (onReveal === void 0) return;
+    rowRef.current?.scrollIntoView({ block: "nearest" });
+    onReveal(node);
+  }, [node, onReveal]);
+  const armRename = (0, import_react2.useCallback)((e) => {
+    if (e.detail !== 1) return;
+    renameArmed.current = true;
+    window.addEventListener("blur", disarmRename, { once: true });
+  }, [disarmRename]);
+  const requestRename = (0, import_react2.useCallback)((e) => {
+    e.stopPropagation();
+    if (!renameArmed.current) return;
+    renameArmed.current = false;
+    onRenameRequest(node.id, row.title);
+  }, [node.id, onRenameRequest, row.title]);
+  const ownRow = /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+    "div",
+    {
+      ref: rowRef,
+      "data-row-key": `session:${node.id}`,
+      className: clsx_default(
+        Rows_default.sessionRow,
+        selected && Rows_default.selected,
+        menuOpen && Rows_default.menuOpen,
+        row.archived && Rows_default.archived,
+        drag?.marker === "before" && Rows_default.dropBefore,
+        drag?.marker === "after" && Rows_default.dropAfter
+      ),
+      role: "treeitem",
+      "aria-selected": selected,
+      "aria-description": row.archived ? t("toast.archivedNotOpenable") : void 0,
+      tabIndex: 0,
+      onClick: () => {
+        onOpen(node.id);
+      },
+      ...getTriggerProps(row.blank ? void 0 : { kind: "session", value: { sessionId: node.id, displayTitle: row.title } }, { onKeyDown: (event) => {
+        if (event.target !== event.currentTarget || event.key !== "Enter" && event.key !== " ") return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        onOpen(node.id);
+      } }, menuOpener),
+      onPointerEnter: marquee.onPointerEnter,
+      onPointerLeave: marquee.onPointerLeave,
+      draggable,
+      onDragStart: !draggable ? void 0 : (e) => {
+        e.dataTransfer.effectAllowed = reorderDraggable ? "copyMove" : "copy";
+        e.dataTransfer.setData(SESSION_DRAG_TYPE, node.id);
+        if (reorderDraggable) {
+          e.dataTransfer.setData("text/plain", node.id);
+          drag.start();
+        }
+        dragPreview.start(e);
+      },
+      onDragEnd: (e) => {
+        if (dragPreview.clear()) drag?.end(e.dataTransfer.dropEffect === "copy");
+      },
+      onDragOver: drag === void 0 ? void 0 : (e) => {
+        if (!drag.active) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        drag.hover(rowHalf(e));
+      },
+      onDrop: drag === void 0 ? void 0 : (e) => {
+        if (!drag.active) return;
+        e.preventDefault();
+        drag.drop(rowHalf(e));
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.slot, children: !row.archived && !row.blank && (showStatus ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(SessionStatusDots, { statuses }) : renderSlot("sidebar.session.row.leading", { sessionId: node.id })) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          import_client2.MarqueeText,
+          {
+            ref: titleRef,
+            className: Rows_default.title,
+            onMouseDown: armRename,
+            onDoubleClick: row.blank || !renamable ? void 0 : requestRename,
+            children: title
+          }
+        ),
+        !row.blank && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.rowResting, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            "span",
+            {
+              className: clsx_default(Rows_default.time, primaryStatus.trailingLabel === void 0 && Rows_default.timestamp),
+              "aria-hidden": primaryStatus.trailingLabel === void 0 ? void 0 : true,
+              children: primaryStatus.trailingLabel ?? timeLabel(row.updatedAt, now, t)
+            }
+          ),
+          renderSlot("sidebar.session.row.trailing", { sessionId: node.id }),
+          row.pinned && !row.archived && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PinnedIndicator, { t })
+        ] }),
+        !row.blank && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.rowActions, onClick: (e) => {
+          e.stopPropagation();
+        }, children: [
+          renderFactorySlot("contextMenu.button", {
+            target: { kind: "session", value: { sessionId: node.id, displayTitle: row.title } },
+            label: t("actions.session.aria", { name: title }),
+            size: "row",
+            opener: menuOpener
+          }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.rowQuickActions, children: renderSlot("sidebar.workspaces.session.row.action", { sessionId: node.id, displayTitle: row.title }) })
+        ] })
+      ]
+    }
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    import_client2.HoverCard,
+    {
+      anchor: ownRow,
+      content: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        SessionHoverContent,
+        {
+          node,
+          cwd: row.cwd === void 0 ? void 0 : abbreviateHomePath(row.cwd, home),
+          now,
+          renderSlot,
+          t
+        }
+      ),
+      openDelayMs: 800,
+      grouped: true,
+      disabled: menuOpen || drag?.active === true,
+      copyText: row.blank || row.title === "" ? void 0 : row.title,
+      copyLabel: t("copy"),
+      copiedLabel: t("hover.copied")
+    }
+  );
+}
+
+// src/vendor/workspace/stores.ts
+var import_dsh_client_store = require("@deepseek-ai/dsh-client-store");
+var FLAT_SESSION_ORDER_KEY = "__flat_session_order__";
+
+// src/vendor/workspace/WorkspacePicker.tsx
+var import_react3 = require("react");
+var import_client3 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+
+// src/vendor/workspace/path-suffix.ts
+function distinguishingPathSuffixes(workspaces) {
+  const rows = workspaces.map((workspace) => ({ ...workspace, parts: workspace.path.split(/([\\/])/) }));
+  const suffix = (parts, count) => parts.slice(-(2 * count - 1)).join("");
+  const suffixes = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const peers = rows.filter((other) => other !== row && other.title === row.title);
+    if (peers.length === 0) continue;
+    let count = 1;
+    while (2 * count - 1 < row.parts.length && (suffix(row.parts, count) === "" || peers.some((peer) => suffix(peer.parts, count) === suffix(row.parts, count)))) count++;
+    suffixes.set(row.id, suffix(row.parts, count));
+  }
+  return suffixes;
+}
+
+// src/vendor/workspace/WorkspacePicker.module.css
+var WorkspacePicker_default = {
+  modalAction: "WorkspacePicker_modalAction",
+  modalError: "WorkspacePicker_modalError",
+  menuStatus: "WorkspacePicker_menuStatus",
+  pathSuffix: "WorkspacePicker_pathSuffix",
+  disambiguated: "WorkspacePicker_disambiguated",
+  title: "WorkspacePicker_title"
+};
+
+// src/vendor/workspace/WorkspacePicker.tsx
+var import_jsx_runtime3 = require("react/jsx-runtime");
+var ADD_WORKSPACE = "::add-workspace";
+var VISIBLE_WORKSPACE_ROWS = 6;
+function WorkspacePickFlow({
+  t,
+  open,
+  anchorRef,
+  useWorkspaces,
+  createWorkspace,
+  useDirectoryFlow,
+  renderDirectoryFlow,
+  onPick,
+  onClose,
+  addOnly = false,
+  onBusyChange,
+  side = "bottom",
+  selectedId
+}) {
+  const absentAnchor = (0, import_react3.useRef)(null);
+  const workspaceSnapshot = useWorkspaces((state) => state);
+  const workspaces = workspaceSnapshot.items;
+  const showSearch = !addOnly && workspaces.length > 1;
+  const [query, setQuery] = (0, import_react3.useState)("");
+  if ((!open || !showSearch) && query !== "") setQuery("");
+  const [errorOpen, setErrorOpen] = (0, import_react3.useState)(false);
+  const [modalError, setModalError] = (0, import_react3.useState)(null);
+  const [flowOpen, setFlowOpen] = (0, import_react3.useState)(false);
+  const [pickingFolder, setPickingFolder] = (0, import_react3.useState)(false);
+  const flowBusy = flowOpen || pickingFolder;
+  (0, import_react3.useEffect)(() => {
+    onBusyChange?.(flowBusy);
+  }, [flowBusy, onBusyChange]);
+  const flowAvailable = useDirectoryFlow((occupied) => occupied);
+  (0, import_react3.useEffect)(() => {
+    if (flowOpen && !flowAvailable) setFlowOpen(false);
+  }, [flowOpen, flowAvailable]);
+  const addEntries = flowAvailable ? [{ id: ADD_WORKSPACE, label: t("menu.addWorkspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.IconPlusOutlineRegular, { size: 16 }), disabled: flowBusy }] : [];
+  const pinAdd = !addOnly && workspaces.length > 0;
+  const defaultWorkspaceName = t("workspace.defaultName");
+  const listed = (0, import_react3.useMemo)(() => {
+    if (!pinAdd) return [];
+    const rows = workspaces.map((workspace) => ({
+      id: workspace.workspaceId,
+      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
+      path: workspace.path
+    }));
+    const suffixes = distinguishingPathSuffixes(rows);
+    return rows.map((row) => ({ ...row, suffix: suffixes.get(row.id) }));
+  }, [pinAdd, workspaces, defaultWorkspaceName]);
+  const searchIndex = (0, import_react3.useMemo)(() => open && showSearch ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] })) : void 0, [open, showSearch, listed]);
+  const matching = searchIndex?.search(query) ?? listed;
+  const items = pinAdd ? matching.map(({ id, title, path, suffix }) => ({
+    id,
+    // The title gives way first, so the suffix that tells the rows apart
+    // stays visible; the native tooltip carries the full path.
+    label: suffix === void 0 ? title : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: WorkspacePicker_default.disambiguated, title: path, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: WorkspacePicker_default.title, children: title }),
+      " ",
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: WorkspacePicker_default.pathSuffix, children: suffix })
+    ] }),
+    icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.IconFolderCloseRegular, { size: 16 }),
+    disabled: flowBusy
+  })) : addEntries;
+  const menuIsEmpty = !pinAdd && addEntries.length === 0;
+  const closeModal = (0, import_react3.useCallback)(() => {
+    setErrorOpen(false);
+    setModalError(null);
+  }, []);
+  const adoptDirectory = (path) => createWorkspace({ path }).then((workspace) => {
+    setFlowOpen(false);
+    onPick(workspace.workspaceId);
+  }).catch((reason) => {
+    setModalError(reason instanceof Error ? reason.message : String(reason));
+    setFlowOpen(false);
+    setErrorOpen(true);
+  });
+  const openDirectoryFlow = (0, import_react3.useCallback)(() => {
+    onClose();
+    setErrorOpen(false);
+    setModalError(null);
+    setFlowOpen(true);
+  }, [onClose]);
+  const listSettled = addOnly || workspaceSnapshot.phase === "ready";
+  const addIsTheOnlyEntry = !pinAdd && listSettled && addEntries.length === 1;
+  (0, import_react3.useEffect)(() => {
+    if (open && addIsTheOnlyEntry && !flowBusy) openDirectoryFlow();
+  }, [open, addIsTheOnlyEntry, flowBusy, openDirectoryFlow]);
+  const flowOwner = {
+    open: flowOpen,
+    busy: pickingFolder,
+    onPicked: (path) => {
+      setPickingFolder(true);
+      void adoptDirectory(path).finally(() => {
+        setPickingFolder(false);
+      });
+    },
+    onCancel: () => {
+      setFlowOpen(false);
+    },
+    onError: (message) => {
+      setFlowOpen(false);
+      setModalError(message);
+      setErrorOpen(true);
+    }
+  };
+  const handleSelect = (0, import_react3.useCallback)((id) => {
+    if (id === ADD_WORKSPACE) {
+      openDirectoryFlow();
+      return;
+    }
+    onPick(id);
+  }, [onPick, openDirectoryFlow]);
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      import_client3.Menu,
+      {
+        open: open && !addIsTheOnlyEntry && !menuIsEmpty,
+        anchor: null,
+        items,
+        ...pinAdd ? { footer: addEntries } : {},
+        search: showSearch ? {
+          label: t("picker.search"),
+          value: query,
+          onChange: setQuery,
+          emptyMessage: t("picker.noResults"),
+          skipAutoFocusOnTouch: true
+        } : void 0,
+        maxVisibleRows: pinAdd ? VISIBLE_WORKSPACE_ROWS : void 0,
+        selectedId,
+        onSelect: handleSelect,
+        onClose,
+        side,
+        portal: true,
+        anchorRef: anchorRef ?? absentAnchor
+      }
+    ),
+    open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === "pending" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: WorkspacePicker_default.menuStatus, role: "status", children: t("picker.loading") }),
+    renderDirectoryFlow(flowOwner),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      import_client3.Modal,
+      {
+        open: errorOpen,
+        onClose: closeModal,
+        closeLabel: t("close"),
+        title: t("folderError.title"),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { variant: "outline", className: WorkspacePicker_default.modalAction, onClick: closeModal, children: t("cancel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { variant: "primary", className: WorkspacePicker_default.modalAction, disabled: !flowAvailable, onClick: openDirectoryFlow, children: t("folderError.retry") })
+        ] }),
+        children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: WorkspacePicker_default.modalError, role: "alert", children: modalError })
+      }
+    )
+  ] });
+}
+
+// src/vendor/workspace/rows/WorkspaceBrowser.tsx
+var import_jsx_runtime4 = require("react/jsx-runtime");
+var EXPAND_SLIDE_MS = 300;
+var SEARCH_DEBOUNCE_MS = 250;
+var SEARCH_QUERY_MAX_CODE_UNITS = 500;
+var SESSION_WATERMARK_BASE = 5;
+var SESSION_WATERMARK_AUTO_MAX = 50;
+function watermarkRows(sessions, watermark) {
+  let count = 0;
+  const rows = sessions.filter((session) => {
+    if (session.blank) return true;
+    count += 1;
+    return count <= watermark;
+  });
+  return { rows, hiddenCount: sessions.length - rows.length };
+}
+function requiredWatermark(sessions, current, revealSessionId) {
+  let index = 0;
+  let required = 0;
+  for (const session of sessions) {
+    if (session.blank) continue;
+    index += 1;
+    const attention = index <= SESSION_WATERMARK_AUTO_MAX && (session.running || session.runningSubagentCount > 0 || session.pendingInteraction !== void 0 || session.completed || session.id === current);
+    if (attention || session.id === revealSessionId) required = index;
+  }
+  return required;
+}
+function raiseWatermarks(marks, required) {
+  let raised = marks;
+  for (const [key, watermark] of required) {
+    if (watermark > (raised[key] ?? SESSION_WATERMARK_BASE)) raised = { ...raised, [key]: watermark };
+  }
+  return raised;
+}
+function sanitizeSearchQuery(value) {
+  const withoutNul = value.replaceAll("\0", "");
+  if (withoutNul.length <= SEARCH_QUERY_MAX_CODE_UNITS) return withoutNul;
+  let end = SEARCH_QUERY_MAX_CODE_UNITS;
+  const last = withoutNul.charCodeAt(end - 1);
+  const next = withoutNul.charCodeAt(end);
+  if (last >= 55296 && last <= 56319 && next >= 56320 && next <= 57343) end--;
+  return withoutNul.slice(0, end);
+}
+function useNativeDragAcceptance(active) {
+  (0, import_react4.useEffect)(() => {
+    if (!active) return;
+    const acceptDrag = (event) => {
+      event.preventDefault();
+      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = "move";
+    };
+    const acceptDrop = (event) => {
+      event.preventDefault();
+    };
+    document.addEventListener("dragover", acceptDrag);
+    document.addEventListener("drop", acceptDrop);
+    return () => {
+      document.removeEventListener("dragover", acceptDrag);
+      document.removeEventListener("drop", acceptDrop);
+    };
+  }, [active]);
+}
+function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, recentWorkLabel, t }) {
+  const [open, setOpen] = (0, import_react4.useState)(false);
+  const closeOptions = (0, import_react4.useCallback)(() => {
+    setOpen(false);
+  }, []);
+  const selectOption = (0, import_react4.useCallback)((id) => {
+    if (id === "workspace" || id === "workspace-tree" || id === "flat") onGroupPick(id);
+    else if (id === "manual" || id === "updated" || id === "work") onOrderPick(id);
+    else if (id === "hide-archived") onArchivedFilterPick("default");
+    else if (id === "show-archived") onArchivedFilterPick("show");
+    else if (id === "only-archived") onArchivedFilterPick("only");
+    setOpen(false);
+  }, [onArchivedFilterPick, onGroupPick, onOrderPick]);
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    import_client4.Menu,
+    {
+      open,
+      onClose: closeOptions,
+      items: [
+        { type: "label", id: "group-by", text: t("groupBy.label") },
+        { id: "workspace", label: t("groupBy.workspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconFolderCloseRegular, {}) },
+        { id: "workspace-tree", label: t("groupBy.workspaceTree"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconWorkspaceTreeOutlineRegular, {}) },
+        { id: "flat", label: t("groupBy.flat"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconFlatListOutlineRegular, {}) },
+        { type: "separator", id: "order-by-separator" },
+        { type: "label", id: "order-by", text: t("orderBy.label") },
+        { id: "manual", label: t("orderBy.manual"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconChevronsUpDownOutlineRegular, {}) },
+        { id: "updated", label: t("orderBy.updated"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconClockOutlineRegular, {}) },
+        { id: "work", label: recentWorkLabel, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconClockOutlineRegular, {}) },
+        { type: "separator", id: "archived-filter-separator" },
+        { type: "label", id: "filter-by", text: t("filterBy.label") },
+        { id: "hide-archived", label: t("viewOptions.hideArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveOffOutlineRegular, {}) },
+        { id: "show-archived", label: t("viewOptions.showArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconQueueOutlineRegular, {}) },
+        { id: "only-archived", label: t("viewOptions.onlyArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveCheckOutlineRegular, {}) }
+      ],
+      selectedIds: [
+        groupBy,
+        orderBy,
+        { default: "hide-archived", show: "show-archived", only: "only-archived" }[archivedFilter]
+      ],
+      onSelect: selectOption,
+      align: "end",
+      dense: true,
+      listClassName: WorkspaceBrowser_default.viewOptionsMenu,
+      portal: true,
+      anchor: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("viewOptions.label"), side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        "button",
+        {
+          type: "button",
+          className: clsx_default(WorkspaceBrowser_default.iconButton, WorkspaceBrowser_default.wide),
+          "aria-label": t("viewOptions.label"),
+          onClick: () => {
+            setOpen((v) => !v);
+          },
+          children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSlidersTwoOutlineRegular, {})
+        }
+      ) })
+    }
+  );
+}
+function sessionDragOrder(order, rows, drag, over) {
+  const source = rows.find((row) => row.id === drag.sessionId);
+  const target = rows.find((row) => row.id === over.id);
+  if (source === void 0 || target === void 0 || source.blank || source.pinned !== drag.pinned || target.pinned !== drag.pinned || source.id === target.id || !order.includes(source.id)) return;
+  const section = rows.filter((row) => row.pinned === drag.pinned);
+  const sourceIndex = section.findIndex((row) => row.id === source.id);
+  const withoutSource = section.filter((row) => row.id !== source.id);
+  const insertAt = withoutSource.findIndex((row) => row.id === target.id) + (over.half === "after" ? 1 : 0);
+  if (insertAt === sourceIndex) return;
+  const next = order.filter((id) => id !== source.id);
+  const targetIndex = next.indexOf(target.id);
+  if (targetIndex === -1) return;
+  next.splice(targetIndex + (over.half === "after" ? 1 : 0), 0, source.id);
+  return pinCurrentBlank(next, rows.find((row) => row.blank)?.id);
+}
+function workspaceGroupHalf(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+function EmptySessions({ rowState, onLeaveArchivedOnly, t }) {
+  const archivedOnly = rowState.archivedFilter === "only";
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.emptyState, "data-row-key": "empty", children: [
+    archivedOnly ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveOutlineRegular, { size: 24 }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconQueueOutlineRegular, { size: 24 }),
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { children: archivedOnly ? t("empty.noneArchived") : t("empty.none") }),
+    archivedOnly && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: WorkspaceBrowser_default.emptyAction, onClick: onLeaveArchivedOnly, children: t("empty.viewOthers") })
+  ] });
+}
+function withinGroupOf(parents, key, root) {
+  for (let owner = key; owner !== void 0; owner = parents.get(owner)) {
+    if (owner === root) return true;
+  }
+  return false;
+}
+function GroupProjectRow({ group, parents, dropWatermarks, setGroupExpanded, startSession, ...rest }) {
+  const toggle = (0, import_react4.useCallback)(() => {
+    if (group.expanded) dropWatermarks((key) => withinGroupOf(parents, key, group.key));
+    setGroupExpanded(group.key, !group.expanded);
+  }, [dropWatermarks, group.expanded, group.key, parents, setGroupExpanded]);
+  const create = (0, import_react4.useCallback)((workspaceId) => {
+    setGroupExpanded(group.key, true);
+    startSession(workspaceId);
+  }, [group.key, setGroupExpanded, startSession]);
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(ProjectRowItem, { ...rest, group, onToggle: toggle, onCreate: create });
+}
+function SessionTree({
+  list,
+  useSessionStatus,
+  startSession,
+  open,
+  workspaces,
+  ungroupedSessionIds,
+  rowState,
+  onLeaveArchivedOnly,
+  workspaceReady,
+  animationResetKey,
+  usePanelInfo,
+  useSessionAccess,
+  useWorkspaceAccess,
+  onSessionRenameRequest,
+  renderSlot,
+  renderFactorySlot,
+  useContextMenuOpener,
+  useContextMenu,
+  insertWorkspaceBefore,
+  nestWorkspaces,
+  workOrder,
+  groupExpansion,
+  setGroupExpanded,
+  setSessionOrder,
+  home,
+  t,
+  revealSessionId,
+  onSessionRevealed,
+  shortcuts
+}) {
+  const panelActive = usePanelInfo((info) => info.activePanelId !== null);
+  const statuses = useSessionStatus((s) => s);
+  const current = panelActive ? void 0 : currentRowSessionId(list);
+  const revealGroup = revealSessionId === void 0 || !workspaceReady ? void 0 : owningGroupKey(workspaces, revealSessionId);
+  const revealSession = (0, import_react4.useCallback)((node) => {
+    onSessionRevealed(node.id);
+  }, [onSessionRevealed]);
+  const [storedWatermarks, setStoredWatermarks] = (0, import_react4.useState)({});
+  const [watermarkMotionKey, setWatermarkMotionKey] = (0, import_react4.useState)(0);
+  const [drag, setDrag] = (0, import_react4.useState)(null);
+  const sessionDropCommitted = (0, import_react4.useRef)(false);
+  const [workspaceDrag, setWorkspaceDrag] = (0, import_react4.useState)(null);
+  const workspaceDropCommitted = (0, import_react4.useRef)(false);
+  const nativeDragActive = drag !== null || workspaceDrag !== null;
+  useNativeDragAcceptance(nativeDragActive);
+  const currentGroup = current === void 0 || !workspaceReady ? void 0 : owningGroupKey(workspaces, current);
+  (0, import_react4.useEffect)(() => {
+    if (current === void 0 || currentGroup === void 0 || Object.hasOwn(groupExpansion, currentGroup)) return;
+    setGroupExpanded(currentGroup, true);
+  }, [current, currentGroup, setGroupExpanded, groupExpansion]);
+  const parents = (0, import_react4.useMemo)(() => {
+    if (!nestWorkspaces) return /* @__PURE__ */ new Map();
+    const keysByPath = new Map(workspaces.map((workspace) => [workspace.path, workspace.workspaceId]));
+    const paths = [...keysByPath.keys()];
+    return new Map(workspaces.map((workspace) => {
+      const path = owningParentFolder(workspace.path, paths);
+      return [workspace.workspaceId, path === void 0 ? void 0 : keysByPath.get(path)];
+    }));
+  }, [nestWorkspaces, workspaces]);
+  const currentAncestors = (0, import_react4.useMemo)(() => {
+    const keys = /* @__PURE__ */ new Set();
+    for (let key = currentGroup === void 0 ? void 0 : parents.get(currentGroup); key !== void 0; key = parents.get(key)) {
+      keys.add(key);
+    }
+    return keys;
+  }, [currentGroup, parents]);
+  const expandedGroups = (0, import_react4.useMemo)(() => {
+    const ancestorKeys = new Set(parents.values());
+    return [...workspaces.map((workspace) => workspace.workspaceId), UNGROUPED_KEY].filter((key) => groupExpansion[key] ?? ancestorKeys.has(key));
+  }, [groupExpansion, parents, workspaces]);
+  const groups = (0, import_react4.useMemo)(
+    () => deriveGroups(list, workspaces, rowState, statuses, {
+      expandedGroups,
+      ungroupedOrder: ungroupedSessionIds
+    }),
+    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds]
+  );
+  (0, import_react4.useEffect)(() => {
+    for (let key = revealGroup; key !== void 0; key = parents.get(key)) {
+      if (groupExpansion[key] === false || key === revealGroup && groupExpansion[key] !== true) {
+        setGroupExpanded(key, true);
+      }
+    }
+  }, [groupExpansion, parents, revealGroup, setGroupExpanded]);
+  const baselines = new Map(groups.map((group) => [group.key, Math.max(SESSION_WATERMARK_BASE, requiredWatermark(
+    group.sessions,
+    current,
+    group.key === revealGroup ? revealSessionId : void 0
+  ))]));
+  const foldedKeys = new Set(groups.filter((group) => !group.expanded).map((group) => group.key));
+  const underFoldedAncestor = (key) => {
+    for (let owner = parents.get(key); owner !== void 0; owner = parents.get(owner)) {
+      if (foldedKeys.has(owner)) return true;
+    }
+    return false;
+  };
+  const requiredWatermarks = new Map([...baselines].filter(([key]) => !underFoldedAncestor(key)));
+  const sessionWatermarks = raiseWatermarks(storedWatermarks, requiredWatermarks);
+  if (sessionWatermarks !== storedWatermarks) setStoredWatermarks((marks) => raiseWatermarks(marks, requiredWatermarks));
+  const dropWatermarks = (0, import_react4.useCallback)((drop) => {
+    if (!Object.keys(storedWatermarks).some(drop)) return;
+    setStoredWatermarks((marks) => Object.fromEntries(Object.entries(marks).filter(([key]) => !drop(key))));
+    setWatermarkMotionKey((key) => key + 1);
+  }, [storedWatermarks]);
+  const now = Date.now();
+  const commitSessionDrag = (activeDrag, over) => {
+    if (sessionDropCommitted.current) return;
+    sessionDropCommitted.current = true;
+    setDrag(null);
+    const group = groups.find((candidate) => candidate.key === activeDrag.accountKey);
+    if (group === void 0) return;
+    if (over.id === activeDrag.sessionId) return;
+    const accountSessionIds = activeDrag.accountKey === UNGROUPED_KEY ? ungroupedSessionIds : workspaces.find((workspace) => workspace.workspaceId === activeDrag.accountKey)?.sessionIds;
+    if (accountSessionIds === void 0) return;
+    const renderedSessions = watermarkRows(group.sessions, sessionWatermarks[group.key] ?? SESSION_WATERMARK_BASE).rows;
+    const nextOrder = sessionDragOrder(accountSessionIds, renderedSessions, activeDrag, over);
+    if (nextOrder !== void 0) setSessionOrder(activeDrag.accountKey, nextOrder);
+  };
+  const commitWorkspaceDrag = (activeDrag, over) => {
+    if (workspaceDropCommitted.current) return;
+    workspaceDropCommitted.current = true;
+    setWorkspaceDrag(null);
+    const owner = parents.get(activeDrag.workspaceId);
+    const siblings = workspaces.filter((workspace) => parents.get(workspace.workspaceId) === owner);
+    const rowIndex = siblings.findIndex((workspace) => workspace.workspaceId === over.id);
+    if (rowIndex === -1) return;
+    const anchor = over.half === "before" ? over.id : siblings[rowIndex + 1]?.workspaceId;
+    if (anchor === activeDrag.workspaceId) return;
+    const sourceIndex = siblings.findIndex((workspace) => workspace.workspaceId === activeDrag.workspaceId);
+    const anchorIndex = anchor === void 0 ? siblings.length : siblings.findIndex((workspace) => workspace.workspaceId === anchor);
+    if (sourceIndex !== -1 && (anchorIndex === sourceIndex || anchorIndex === sourceIndex + 1)) return;
+    insertWorkspaceBefore(activeDrag.workspaceId, anchor).catch((reason) => {
+      console.warn("workspace reorder rejected:", reason);
+    });
+  };
+  const childrenByParent = (0, import_react4.useMemo)(() => {
+    const rendered = new Set(groups.map((group) => group.key));
+    const children = /* @__PURE__ */ new Map();
+    for (const group of groups) {
+      let parent = parents.get(group.key);
+      while (parent !== void 0 && !rendered.has(parent)) parent = parents.get(parent);
+      const siblings = children.get(parent);
+      if (siblings === void 0) children.set(parent, [group]);
+      else siblings.push(group);
+    }
+    if (workOrder && rowState.archivedFilter !== "only") {
+      const ranks = workspaceWorkRanks(workspaces, parents, list.byId, new Set(rowState.archivedSessionIds));
+      for (const [parent, siblings] of children) children.set(parent, orderWorkspaceSiblings(siblings, ranks));
+    }
+    return children;
+  }, [groups, list.byId, parents, rowState, workOrder, workspaces]);
+  const rootGroups = childrenByParent.get(void 0) ?? [];
+  const workspaceDropAtListStart = rootGroups[0]?.workspaceId !== void 0 && workspaceDrag?.over?.id === rootGroups[0].workspaceId && workspaceDrag.over.half === "before";
+  const rowKeys = groups.length === 0 ? ["empty"] : [];
+  const renderGroup = (group, depth) => {
+    const workspaceId = group.workspaceId;
+    const children = childrenByParent.get(group.key) ?? [];
+    const compatibleDrag = workspaceDrag !== null && parents.get(workspaceDrag.workspaceId) === parents.get(group.key);
+    const watermark = sessionWatermarks[group.key] ?? SESSION_WATERMARK_BASE;
+    const collapsed = watermarkRows(group.sessions, baselines.get(group.key) ?? SESSION_WATERMARK_BASE);
+    const visible = watermarkRows(group.sessions, watermark);
+    const sessionsExpanded = visible.hiddenCount === 0;
+    rowKeys.push(`workspace:${group.key}`);
+    const childRows = group.expanded ? children.map((child) => renderGroup(child, depth + 1)) : [];
+    const sessions = visible.rows;
+    for (const node of sessions) rowKeys.push(`session:${node.id}`);
+    if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`);
+    const workspaceMarker = workspaceId !== void 0 && workspaceDrag?.over?.id === workspaceId ? workspaceDrag.over.half : null;
+    const workspaceDragProps = workspaceId === void 0 || workOrder ? void 0 : {
+      start: () => {
+        workspaceDropCommitted.current = false;
+        setWorkspaceDrag({ workspaceId, over: null });
+      },
+      end: () => {
+        if (workspaceDrag?.over !== null && workspaceDrag?.over !== void 0) {
+          commitWorkspaceDrag(workspaceDrag, workspaceDrag.over);
+        } else {
+          setWorkspaceDrag(null);
+        }
+        workspaceDropCommitted.current = false;
+      }
+    };
+    const hoverWorkspace = workspaceId === void 0 || !compatibleDrag ? void 0 : (half) => {
+      setWorkspaceDrag((active) => active === null ? active : { ...active, over: { id: workspaceId, half } });
+    };
+    const dropWorkspace = workspaceId === void 0 || !compatibleDrag ? void 0 : (half) => {
+      commitWorkspaceDrag(workspaceDrag, { id: workspaceId, half });
+    };
+    return (
+      // Group section: header, descendant Workspaces, and own Session rows. The
+      // inter-group breathing room is the section's own margin
+      // (WorkspaceBrowser.module.css).
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        "div",
+        {
+          style: { "--dsh-workspace-indent": `${depth * 12}px` },
+          className: clsx_default(
+            WorkspaceBrowser_default.groupSection,
+            workspaceMarker === "before" && WorkspaceBrowser_default.workspaceDropBefore,
+            workspaceMarker === "after" && WorkspaceBrowser_default.workspaceDropAfter
+          ),
+          onDragOver: workspaceDrag === null ? void 0 : (e) => {
+            e.preventDefault();
+            if (hoverWorkspace === void 0 && parents.get(group.key) !== void 0) return;
+            e.stopPropagation();
+            if (hoverWorkspace === void 0) {
+              e.dataTransfer.dropEffect = "none";
+              if (workspaceDrag.over !== null) setWorkspaceDrag({ ...workspaceDrag, over: null });
+            } else {
+              e.dataTransfer.dropEffect = "move";
+              hoverWorkspace(workspaceGroupHalf(e));
+            }
+          },
+          onDrop: workspaceDrag === null ? void 0 : (e) => {
+            e.preventDefault();
+            if (dropWorkspace === void 0 && parents.get(group.key) !== void 0) return;
+            e.stopPropagation();
+            if (dropWorkspace === void 0) {
+              workspaceDropCommitted.current = true;
+              setWorkspaceDrag(null);
+            } else {
+              dropWorkspace(workspaceGroupHalf(e));
+            }
+          },
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              GroupProjectRow,
+              {
+                newShortcut: shortcuts.find((row) => row.id === "session.new"),
+                group,
+                renderFactorySlot,
+                useContextMenu,
+                useContextMenuOpener,
+                useWorkspaceAccess,
+                containsCurrentDescendant: currentAncestors.has(group.key),
+                home,
+                t,
+                parents,
+                dropWatermarks,
+                setGroupExpanded,
+                startSession,
+                drag: workspaceDragProps
+              }
+            ),
+            childRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { role: "group", children: childRows }),
+            sessions.map((node) => {
+              const sameGroupDrag = drag !== null && drag.accountKey === group.key;
+              const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned;
+              const normalizeHalf = (half) => node.blank ? "after" : half;
+              const dragProps = {
+                start: () => {
+                  sessionDropCommitted.current = false;
+                  setDrag({ accountKey: group.key, sessionId: node.id, pinned: node.pinned, over: null });
+                },
+                active: compatibleTarget,
+                marker: sameGroupDrag && drag.over?.id === node.id ? drag.over.half : null,
+                hover: (half) => {
+                  setDrag((d) => d === null ? d : {
+                    ...d,
+                    over: { id: node.id, half: normalizeHalf(half) }
+                  });
+                },
+                drop: (half) => {
+                  if (drag === null) return;
+                  commitSessionDrag(drag, { id: node.id, half: normalizeHalf(half) });
+                },
+                end: (claimed) => {
+                  if (!claimed && drag?.over !== null && drag?.over !== void 0) commitSessionDrag(drag, drag.over);
+                  else setDrag(null);
+                  sessionDropCommitted.current = false;
+                }
+              };
+              return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                SessionNodeItem,
+                {
+                  node,
+                  currentId: current,
+                  now,
+                  onOpen: open,
+                  onRenameRequest: onSessionRenameRequest,
+                  renderSlot,
+                  renderFactorySlot,
+                  useContextMenu,
+                  useContextMenuOpener,
+                  onReveal: node.id === revealSessionId && group.key === revealGroup ? revealSession : void 0,
+                  drag: workOrder ? void 0 : dragProps,
+                  home,
+                  useSessionAccess,
+                  t
+                },
+                node.id
+              );
+            }),
+            collapsed.hiddenCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              "button",
+              {
+                type: "button",
+                className: WorkspaceBrowser_default.sessionOverflowButton,
+                "data-row-key": `overflow:${group.key}`,
+                "aria-expanded": sessionsExpanded,
+                onClick: () => {
+                  if (sessionsExpanded) {
+                    dropWatermarks((key) => key === group.key);
+                    return;
+                  }
+                  setStoredWatermarks((marks) => ({
+                    ...marks,
+                    [group.key]: visible.hiddenCount <= SESSION_WATERMARK_BASE ? Infinity : watermark + SESSION_WATERMARK_BASE
+                  }));
+                  setWatermarkMotionKey((key) => key + 1);
+                },
+                children: sessionsExpanded ? t("sessions.collapse") : t("sessions.expand", { n: visible.hiddenCount })
+              }
+            )
+          ]
+        },
+        group.key
+      )
+    );
+  };
+  const groupRows = rootGroups.map((group) => renderGroup(group, 0));
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_client4.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: [
+    workspaceDropAtListStart && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.listTopDropIndicator, "aria-hidden": "true" }),
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+      import_client4.AnimatedRows,
+      {
+        className: clsx_default(WorkspaceBrowser_default.list, workspaceDropAtListStart && WorkspaceBrowser_default.listTopDropActive),
+        role: "tree",
+        label: t("section.sessions"),
+        rowKeys,
+        ready: list.phase === "ready" && workspaceReady && !nativeDragActive,
+        resetKey: JSON.stringify([animationResetKey, watermarkMotionKey]),
+        children: [
+          groups.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
+          groupRows
+        ]
+      }
+    )
+  ] });
+}
+function FlatList({
+  list,
+  sessionIds,
+  rowState,
+  onLeaveArchivedOnly,
+  useSessionStatus,
+  useSessionAccess,
+  open,
+  onSessionRenameRequest,
+  usePanelInfo,
+  setSessionOrder,
+  workspaceReady,
+  animationResetKey,
+  workOrder,
+  revealSessionId,
+  onSessionRevealed,
+  renderSlot,
+  renderFactorySlot,
+  useContextMenuOpener,
+  useContextMenu,
+  home,
+  t
+}) {
+  const revealSession = (0, import_react4.useCallback)((node) => {
+    onSessionRevealed(node.id);
+  }, [onSessionRevealed]);
+  const panelActive = usePanelInfo((info) => info.activePanelId !== null);
+  const statuses = useSessionStatus((s) => s);
+  const rows = (0, import_react4.useMemo)(
+    () => deriveFlat(list, sessionIds, rowState, statuses),
+    [list, sessionIds, rowState, statuses]
+  );
+  const [drag, setDrag] = (0, import_react4.useState)(null);
+  const dropCommitted = (0, import_react4.useRef)(false);
+  useNativeDragAcceptance(drag !== null);
+  const currentId = panelActive ? void 0 : currentRowSessionId(list);
+  const commitDrag = (activeDrag, over) => {
+    if (dropCommitted.current) return;
+    dropCommitted.current = true;
+    setDrag(null);
+    const nextOrder = sessionDragOrder(sessionIds, rows, activeDrag, over);
+    if (nextOrder !== void 0) setSessionOrder(FLAT_SESSION_ORDER_KEY, nextOrder);
+  };
+  const now = Date.now();
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+    import_client4.AnimatedRows,
+    {
+      className: clsx_default(WorkspaceBrowser_default.list, WorkspaceBrowser_default.flatList),
+      role: "tree",
+      label: t("section.sessions"),
+      rowKeys: rows.length === 0 ? ["empty"] : rows.map((row) => `session:${row.id}`),
+      ready: list.phase === "ready" && workspaceReady && drag === null,
+      resetKey: animationResetKey,
+      children: [
+        rows.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
+        rows.map((node) => {
+          const active = drag !== null && drag.pinned === node.pinned;
+          const normalizeHalf = (half) => node.blank ? "after" : half;
+          return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            SessionNodeItem,
+            {
+              node,
+              currentId,
+              now,
+              onOpen: open,
+              onRenameRequest: onSessionRenameRequest,
+              renderSlot,
+              renderFactorySlot,
+              useContextMenu,
+              useContextMenuOpener,
+              onReveal: node.id === revealSessionId ? revealSession : void 0,
+              useSessionAccess,
+              drag: workOrder ? void 0 : {
+                start: () => {
+                  dropCommitted.current = false;
+                  setDrag({ accountKey: FLAT_SESSION_ORDER_KEY, sessionId: node.id, pinned: node.pinned, over: null });
+                },
+                active,
+                marker: active && drag.over?.id === node.id ? drag.over.half : null,
+                hover: (half) => {
+                  setDrag((current) => current === null ? current : {
+                    ...current,
+                    over: { id: node.id, half: normalizeHalf(half) }
+                  });
+                },
+                drop: (half) => {
+                  if (drag !== null) commitDrag(drag, { id: node.id, half: normalizeHalf(half) });
+                },
+                end: (claimed) => {
+                  if (!claimed && drag?.over !== null && drag?.over !== void 0) commitDrag(drag, drag.over);
+                  else setDrag(null);
+                  dropCommitted.current = false;
+                }
+              },
+              home,
+              t
+            },
+            node.id
+          );
+        })
+      ]
+    }
+  ) });
+}
+function SearchResults({
+  useSessions,
+  useSessionStatus,
+  open,
+  onUnarchive,
+  workspaces,
+  archivedSessionIds,
+  archivedFilter,
+  query,
+  remote,
+  resultLimit,
+  usePanelInfo,
+  useSessionAccess,
+  t
+}) {
+  const panelActive = usePanelInfo((info) => info.activePanelId !== null);
+  const list = useSessions((s) => s);
+  const statuses = useSessionStatus((s) => s);
+  const currentRemote = remote.query === query ? remote : { query, status: "loading", items: [], hasMore: false };
+  const [built, setBuilt] = (0, import_react4.useState)(() => ({
+    list,
+    workspaces,
+    archivedSessionIds,
+    archivedFilter,
+    index: sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter)
+  }));
+  let index = built.index;
+  if (built.list !== list || built.workspaces !== workspaces || built.archivedSessionIds !== archivedSessionIds || built.archivedFilter !== archivedFilter) {
+    index = sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter, built.index);
+    setBuilt({ list, workspaces, archivedSessionIds, archivedFilter, index });
+  }
+  const results = (0, import_react4.useMemo)(
+    () => deriveSearchResults(
+      list,
+      workspaces,
+      query,
+      archivedSessionIds,
+      archivedFilter,
+      statuses,
+      currentRemote,
+      resultLimit,
+      index
+    ),
+    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, index]
+  );
+  const pending = currentRemote.status === "loading";
+  const currentId = panelActive ? void 0 : currentRowSessionId(list);
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.list, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.searchTree, role: "tree", "aria-label": t("search.results.aria"), children: results.items.map((result) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      SearchResultItem,
+      {
+        result,
+        currentId,
+        onOpen: open,
+        onUnarchive,
+        useSessionAccess,
+        t
+      },
+      result.id
+    )) }),
+    pending && /* Two skeleton rows on an empty list, one when local matches already
+       show and only the content hits are outstanding. */
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { role: "status", "aria-label": t("search.pending"), children: (results.items.length === 0 ? [0, 1] : [0]).map((i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.skeletonRow, "aria-hidden": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.skeletonDot }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: WorkspaceBrowser_default.skeletonBars, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.skeletonBar }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.skeletonBar, WorkspaceBrowser_default.skeletonBarWide) })
+      ] })
+    ] }, i)) }),
+    !pending && results.items.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.empty, children: t("search.noMatches") }),
+    results.hasMore && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.searchStatus, children: t("search.hasMore", { n: resultLimit }) })
+  ] }) });
+}
+function WorkspaceBrowser({
+  wide,
+  usePanelInfo,
+  expandSidebar,
+  useSectionScroller,
+  useSessions,
+  useSessionStatus,
+  useSessionAccess,
+  useWorkspaceAccess,
+  useWorkspaces,
+  useStore,
+  actions,
+  startSession,
+  open,
+  requestSessionRename,
+  notifyArchivedNotOpenable,
+  renameWorkspace,
+  useWorkspaceActionRequest,
+  settleWorkspaceAction,
+  deleteWorkspace,
+  insertWorkspaceBefore,
+  unarchiveSession,
+  createWorkspace,
+  searchSessions,
+  searchResultLimit,
+  useDirectoryFlow,
+  useHostInfo,
+  useShortcuts,
+  useWorkspaceShortcuts,
+  requestSearch,
+  requestAddWorkspace,
+  closeAddWorkspace,
+  setDirectoryBusy,
+  renderSlot,
+  renderFactorySlot,
+  useContextMenuOpener,
+  useContextMenu,
+  t,
+  workOrderEnabled,
+  setWorkOrderEnabled,
+  recentWorkLabel
+}) {
+  const home = useHostInfo((info) => info.home);
+  const shortcuts = useShortcuts((rows) => rows);
+  const searchShortcut = shortcuts.find((row) => row.id === "session.search");
+  const addShortcut = shortcuts.find((row) => row.id === "workspace.add");
+  const shortcutState = useWorkspaceShortcuts((state) => state);
+  const list = useSessions((state) => state);
+  const storedWorkspaces = useWorkspaces((state) => state.items);
+  const defaultWorkspaceName = t("workspace.defaultName");
+  const workspaces = (0, import_react4.useMemo)(
+    () => storedWorkspaces.map((workspace) => ({
+      ...workspace,
+      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName)
+    })),
+    [storedWorkspaces, defaultWorkspaceName]
+  );
+  const workspacePhase = useWorkspaces((state) => state.phase);
+  const workspaceStreamState = useWorkspaces((state) => state.state);
+  const archivedSessionIds = useWorkspaces((state) => state.archivedSessionIds);
+  const pinnedSessionIds = useWorkspaces((state) => state.pinnedSessionIds);
+  const directoryFlowAvailable = useDirectoryFlow((occupied) => occupied);
+  const groupBy = useStore((s) => s.groupBy);
+  const officialOrder = useStore((s) => s.orderBy);
+  const orderBy = workOrderEnabled ? "work" : officialOrder;
+  const archivedFilter = useStore((s) => s.archivedFilter ?? "default");
+  const groupExpansion = useStore((s) => s.groupExpansion);
+  const sessionOrderByAccount = useStore((s) => s.sessionOrderByAccount);
+  const guardedOpen = (0, import_react4.useCallback)((sessionId) => {
+    if (archivedSessionIds.includes(sessionId)) {
+      notifyArchivedNotOpenable();
+      return;
+    }
+    open(sessionId);
+  }, [archivedSessionIds, notifyArchivedNotOpenable, open]);
+  const leaveArchivedOnly = (0, import_react4.useCallback)(() => {
+    actions.setArchivedFilter("default");
+  }, [actions]);
+  const workspaceReady = workspacePhase === "ready" && workspaceStreamState !== "loading";
+  const currentRowId = currentRowSessionId(list);
+  const currentBlank = currentRowId !== void 0 && list.byId[currentRowId]?.blank === true ? currentRowId : void 0;
+  const ungroupedMemberIds = (0, import_react4.useMemo)(() => {
+    const accounted = new Set(workspaces.flatMap((workspace) => workspace.sessionIds));
+    return list.ids.filter((id) => list.byId[id] !== void 0 && !accounted.has(id));
+  }, [list, workspaces]);
+  const orderState = (0, import_react4.useMemo)(
+    () => ({ pinnedSessionIds, archivedSessionIds }),
+    [archivedSessionIds, pinnedSessionIds]
+  );
+  const rowState = (0, import_react4.useMemo)(
+    () => ({ ...orderState, archivedFilter }),
+    [orderState, archivedFilter]
+  );
+  const flatMemberIds = (0, import_react4.useMemo)(() => sessionMemberIds(list), [list]);
+  const orderMembers = (0, import_react4.useCallback)((memberIds, account) => {
+    if (orderBy === "manual") return reconcileManualOrder(memberIds, sessionOrderByAccount[account], list.byId, orderState);
+    return orderBy === "work" && archivedFilter !== "only" ? orderSessionsByWork(memberIds, list.byId) : orderByRecency(memberIds, list.byId);
+  }, [archivedFilter, list.byId, orderBy, orderState, sessionOrderByAccount]);
+  const orderedWorkspaces = (0, import_react4.useMemo)(() => workspaces.map((workspace) => {
+    const memberIds = workspace.sessionIds;
+    const baseOrder = orderMembers(memberIds, workspace.workspaceId);
+    return {
+      ...workspace,
+      sessionIds: pinCurrentBlank(
+        baseOrder,
+        currentBlank !== void 0 && memberIds.includes(currentBlank) ? currentBlank : void 0
+      )
+    };
+  }), [currentBlank, orderMembers, workspaces]);
+  const orderedUngroupedSessionIds = (0, import_react4.useMemo)(() => {
+    const baseOrder = orderMembers(ungroupedMemberIds, UNGROUPED_KEY);
+    return pinCurrentBlank(
+      baseOrder,
+      currentBlank !== void 0 && ungroupedMemberIds.includes(currentBlank) ? currentBlank : void 0
+    );
+  }, [currentBlank, orderMembers, ungroupedMemberIds]);
+  const orderedFlatSessionIds = (0, import_react4.useMemo)(() => {
+    const baseOrder = orderMembers(flatMemberIds, FLAT_SESSION_ORDER_KEY);
+    return pinCurrentBlank(
+      baseOrder,
+      currentBlank !== void 0 && flatMemberIds.includes(currentBlank) ? currentBlank : void 0
+    );
+  }, [currentBlank, flatMemberIds, orderMembers]);
+  const activeSessionOrders = (0, import_react4.useMemo)(() => Object.fromEntries([
+    ...orderedWorkspaces.map((workspace) => [workspace.workspaceId, workspace.sessionIds]),
+    [UNGROUPED_KEY, orderedUngroupedSessionIds],
+    [FLAT_SESSION_ORDER_KEY, orderedFlatSessionIds]
+  ]), [orderedFlatSessionIds, orderedUngroupedSessionIds, orderedWorkspaces]);
+  (0, import_react4.useEffect)(() => {
+    if (workspacePhase !== "ready") return;
+    actions.retainAccountKeys([
+      UNGROUPED_KEY,
+      FLAT_SESSION_ORDER_KEY,
+      ...workspaces.map((workspace) => workspace.workspaceId)
+    ]);
+  }, [actions.retainAccountKeys, workspacePhase, workspaces]);
+  (0, import_react4.useEffect)(() => {
+    if (list.phase !== "ready" || workspaceReady || orderBy !== "manual" || currentBlank === void 0) return;
+    const changed = {};
+    for (const [key, ids] of Object.entries(activeSessionOrders)) {
+      if (key !== FLAT_SESSION_ORDER_KEY && workspacePhase !== "ready") continue;
+      const saved = sessionOrderByAccount[key] ?? [];
+      if (ids[0] !== currentBlank || saved[0] === currentBlank) continue;
+      changed[key] = [currentBlank, ...saved.filter((id) => id !== currentBlank)];
+    }
+    if (Object.keys(changed).length > 0) actions.syncSessionOrders(changed);
+  }, [
+    actions.syncSessionOrders,
+    activeSessionOrders,
+    currentBlank,
+    list.phase,
+    orderBy,
+    sessionOrderByAccount,
+    workspacePhase,
+    workspaceReady
+  ]);
+  (0, import_react4.useEffect)(() => {
+    if (list.phase !== "ready" || !workspaceReady || orderBy !== "manual" || currentBlank === void 0) return;
+    const moved = Object.entries(activeSessionOrders).some(([key, ids]) => ids[0] === currentBlank && sessionOrderByAccount[key]?.[0] !== currentBlank);
+    if (moved) actions.syncSessionOrders(activeSessionOrders);
+  }, [
+    actions.syncSessionOrders,
+    activeSessionOrders,
+    currentBlank,
+    list.phase,
+    orderBy,
+    sessionOrderByAccount,
+    workspaceReady
+  ]);
+  const saveSessionOrder = (0, import_react4.useCallback)((accountKey, order) => {
+    actions.setSessionOrder(accountKey, order, activeSessionOrders);
+  }, [actions, activeSessionOrders]);
+  const [query, setQuery] = (0, import_react4.useState)("");
+  const [searchExpanded, setSearchExpanded] = (0, import_react4.useState)(false);
+  const [searchSpacingMotionEnabled, setSearchSpacingMotionEnabled] = (0, import_react4.useState)(false);
+  const [searchOnExpand, setSearchOnExpand] = (0, import_react4.useState)(false);
+  const [lastSearchRequest, setLastSearchRequest] = (0, import_react4.useState)(0);
+  if (lastSearchRequest !== shortcutState.searchRequest) {
+    setLastSearchRequest(shortcutState.searchRequest);
+    if (shortcutState.searchRequest !== 0) {
+      setSearchExpanded(true);
+      setSearchSpacingMotionEnabled(wide);
+      if (!wide) setSearchOnExpand(true);
+    }
+  }
+  if (!wide && searchSpacingMotionEnabled) setSearchSpacingMotionEnabled(false);
+  const changeSearchExpanded = (0, import_react4.useCallback)((expanded) => {
+    setSearchSpacingMotionEnabled(wide);
+    setSearchExpanded(expanded);
+  }, [wide]);
+  const [revealSessionId, setRevealSessionId] = (0, import_react4.useState)(void 0);
+  const normalizedQuery = sanitizeSearchQuery(query).trim();
+  const [remoteSearch, setRemoteSearch] = (0, import_react4.useState)({
+    query: "",
+    status: "idle",
+    items: [],
+    hasMore: false
+  });
+  const searchRoot = (0, import_react4.useRef)(null);
+  const searchInput = (0, import_react4.useRef)(null);
+  const { bindScrollerRef } = useSectionScroller();
+  const focusSearch = (0, import_react4.useCallback)(() => {
+    searchInput.current?.focus({ preventScroll: true });
+  }, []);
+  const wsPickerOpen = shortcutState.addRequested;
+  const wsPlusRef = (0, import_react4.useRef)(null);
+  const workspaceActionRequest = useWorkspaceActionRequest((value) => value);
+  const openSearchResult = (0, import_react4.useCallback)((sessionId) => {
+    if (archivedSessionIds.includes(sessionId)) {
+      notifyArchivedNotOpenable();
+      return;
+    }
+    setRevealSessionId(sessionId);
+    setQuery("");
+    changeSearchExpanded(false);
+    open(sessionId);
+  }, [archivedSessionIds, changeSearchExpanded, notifyArchivedNotOpenable, open]);
+  const acknowledgeSessionReveal = (0, import_react4.useCallback)((sessionId) => {
+    setRevealSessionId((current) => current === sessionId ? void 0 : current);
+  }, []);
+  (0, import_react4.useEffect)(() => {
+    if (normalizedQuery !== "") setRevealSessionId(void 0);
+  }, [normalizedQuery]);
+  (0, import_react4.useEffect)(() => {
+    if (wide && searchOnExpand) {
+      const timer = window.setTimeout(() => {
+        focusSearch();
+        setSearchOnExpand(false);
+      }, EXPAND_SLIDE_MS);
+      return () => {
+        window.clearTimeout(timer);
+      };
+    }
+  }, [wide, searchOnExpand, focusSearch]);
+  (0, import_react4.useEffect)(() => {
+    if (shortcutState.searchRequest === 0) return;
+    closeAddWorkspace();
+    if (!wide || searchInput.current?.closest("[inert]")) {
+      setSearchOnExpand(true);
+      expandSidebar();
+    } else focusSearch();
+  }, [shortcutState.searchRequest, focusSearch]);
+  (0, import_react4.useEffect)(() => {
+    if (!wide || !searchExpanded || searchOnExpand) return;
+    focusSearch();
+  }, [wide, searchExpanded, searchOnExpand, focusSearch]);
+  (0, import_react4.useEffect)(() => {
+    if (!wide || !searchExpanded || searchOnExpand) return;
+    const onClick = (event) => {
+      if (searchRoot.current?.contains(event.target) === true) return;
+      searchInput.current?.blur();
+      if (normalizedQuery !== "") return;
+      changeSearchExpanded(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("click", onClick);
+    };
+  }, [normalizedQuery, wide, searchExpanded, searchOnExpand]);
+  (0, import_react4.useEffect)(() => {
+    if (normalizedQuery === "") {
+      setRemoteSearch({ query: "", status: "idle", items: [], hasMore: false });
+      return;
+    }
+    const controller = new AbortController();
+    setRemoteSearch({
+      query: normalizedQuery,
+      status: "loading",
+      items: [],
+      hasMore: false
+    });
+    const timer = window.setTimeout(() => {
+      searchSessions(normalizedQuery, controller.signal).then((result) => {
+        if (controller.signal.aborted) return;
+        setRemoteSearch({
+          query: normalizedQuery,
+          status: "ready",
+          items: result.items,
+          hasMore: result.hasMore
+        });
+      }).catch(() => {
+        if (controller.signal.aborted) return;
+        setRemoteSearch({
+          query: normalizedQuery,
+          status: "error",
+          items: [],
+          hasMore: false
+        });
+      });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [normalizedQuery, searchSessions]);
+  const onSessionUnarchive = (0, import_react4.useCallback)((sessionId) => {
+    unarchiveSession(sessionId).catch((reason) => {
+      console.warn("session unarchive rejected:", reason);
+    });
+  }, [unarchiveSession]);
+  const pickOrder = (0, import_react4.useCallback)((mode) => {
+    if (mode === "work") {
+      setWorkOrderEnabled(true);
+      return;
+    }
+    if (workOrderEnabled && mode === "manual" && officialOrder === "updated") {
+      const members = [
+        ...workspaces.map((workspace) => [workspace.workspaceId, workspace.sessionIds]),
+        [UNGROUPED_KEY, ungroupedMemberIds],
+        [FLAT_SESSION_ORDER_KEY, flatMemberIds]
+      ];
+      const updatedOrders = Object.fromEntries(members.map(([key, ids]) => [
+        key,
+        pinCurrentBlank(orderByRecency(ids, list.byId), currentBlank !== void 0 && ids.includes(currentBlank) ? currentBlank : void 0)
+      ]));
+      actions.setOrderBy("manual", updatedOrders);
+    } else {
+      actions.setOrderBy(mode, activeSessionOrders);
+    }
+    setWorkOrderEnabled(false);
+  }, [actions, activeSessionOrders, currentBlank, flatMemberIds, list.byId, officialOrder, setWorkOrderEnabled, ungroupedMemberIds, workOrderEnabled, workspaces]);
+  const renderDirectoryFlow = (0, import_react4.useCallback)(
+    (owner) => renderSlot("sidebar.workspaces.directoryFlow", owner),
+    [renderSlot]
+  );
+  const pickWorkspace = (0, import_react4.useCallback)((workspaceId) => {
+    closeAddWorkspace();
+    startSession(workspaceId, { clearPreviousDraft: false });
+  }, [closeAddWorkspace, startSession]);
+  const closePicker = (0, import_react4.useCallback)(() => {
+    closeAddWorkspace();
+  }, [closeAddWorkspace]);
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.root, !wide && WorkspaceBrowser_default.rail), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.sectionHeader, wide && searchSpacingMotionEnabled && WorkspaceBrowser_default.searchSpacingMotion), "data-sidebar-workspace-header": "", children: [
+      wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.sectionLabel, WorkspaceBrowser_default.wide, searchExpanded && WorkspaceBrowser_default.sectionLabelHidden), children: groupBy === "flat" ? t("section.sessions") : t("section.workspaces") }),
+      wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.searchSlot, searchExpanded && WorkspaceBrowser_default.searchSlotExpanded), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        "div",
+        {
+          ref: searchRoot,
+          className: clsx_default(WorkspaceBrowser_default.search, searchExpanded && WorkspaceBrowser_default.searchExpanded),
+          onClick: () => {
+            closeAddWorkspace();
+            changeSearchExpanded(true);
+            focusSearch();
+          },
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, side: "bottom", delayMs: 500, disabled: searchExpanded, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              "button",
+              {
+                type: "button",
+                className: WorkspaceBrowser_default.searchButton,
+                "aria-label": t("search.sessions.aria"),
+                "aria-keyshortcuts": searchShortcut?.aria,
+                "aria-expanded": searchExpanded,
+                onClick: () => {
+                  requestSearch();
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSearchOutlineRegular, { size: searchExpanded ? 11 : 14 })
+              }
+            ) }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              "input",
+              {
+                ref: searchInput,
+                className: WorkspaceBrowser_default.searchInput,
+                type: "text",
+                placeholder: t("search.placeholder"),
+                maxLength: SEARCH_QUERY_MAX_CODE_UNITS,
+                value: query,
+                tabIndex: searchExpanded ? 0 : -1,
+                onChange: (e) => {
+                  setQuery(sanitizeSearchQuery(e.target.value));
+                },
+                onKeyDown: (e) => {
+                  if (e.key !== "Escape") return;
+                  setQuery("");
+                  changeSearchExpanded(false);
+                }
+              }
+            ),
+            searchExpanded && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              "button",
+              {
+                type: "button",
+                className: WorkspaceBrowser_default.clearButton,
+                "aria-label": t("search.clear"),
+                onClick: (e) => {
+                  e.stopPropagation();
+                  setQuery("");
+                  changeSearchExpanded(false);
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconCloseFillRegular, {})
+              }
+            )
+          ]
+        }
+      ) }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.headerActions, wide && searchExpanded && WorkspaceBrowser_default.headerActionsHidden), children: [
+        wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          ViewOptionsMenu,
+          {
+            groupBy,
+            orderBy,
+            archivedFilter,
+            onGroupPick: actions.setGroupBy,
+            onOrderPick: pickOrder,
+            recentWorkLabel,
+            onArchivedFilterPick: actions.setArchivedFilter,
+            t
+          }
+        ),
+        directoryFlowAvailable && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("workspace.add"), shortcutKeys: addShortcut?.keys, side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          "button",
+          {
+            ref: wsPlusRef,
+            type: "button",
+            className: WorkspaceBrowser_default.iconButton,
+            "aria-label": t("workspace.add"),
+            "aria-keyshortcuts": addShortcut?.aria,
+            onClick: () => {
+              requestAddWorkspace();
+            },
+            children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconProjectAddOutlineRegular, { size: wide ? 16 : 18 })
+          }
+        ) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        WorkspacePickFlow,
+        {
+          t,
+          open: wsPickerOpen,
+          anchorRef: wsPlusRef,
+          useWorkspaces,
+          createWorkspace,
+          useDirectoryFlow,
+          renderDirectoryFlow,
+          addOnly: true,
+          onBusyChange: setDirectoryBusy,
+          side: "right",
+          onPick: pickWorkspace,
+          onClose: closePicker
+        }
+      )
+    ] }),
+    !wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.search, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      "button",
+      {
+        type: "button",
+        className: WorkspaceBrowser_default.searchButton,
+        "aria-label": t("search.sessions.aria"),
+        "aria-keyshortcuts": searchShortcut?.aria,
+        onClick: () => {
+          requestSearch();
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSearchOutlineRegular, { size: 18 })
+      }
+    ) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { ref: wide ? bindScrollerRef : void 0, className: WorkspaceBrowser_default.listArea, "data-sidebar-list-area": "", children: wide && (normalizedQuery !== "" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      SearchResults,
+      {
+        usePanelInfo,
+        useSessionAccess,
+        useSessions,
+        useSessionStatus,
+        open: openSearchResult,
+        onUnarchive: onSessionUnarchive,
+        workspaces,
+        archivedSessionIds,
+        archivedFilter,
+        query: normalizedQuery,
+        remote: remoteSearch,
+        resultLimit: searchResultLimit,
+        t
+      }
+    ) : groupBy === "flat" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      FlatList,
+      {
+        workOrder: orderBy === "work",
+        useSessionAccess,
+        usePanelInfo,
+        list,
+        sessionIds: orderedFlatSessionIds,
+        rowState,
+        onLeaveArchivedOnly: leaveArchivedOnly,
+        workspaceReady,
+        animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
+        useSessionStatus,
+        open: guardedOpen,
+        onSessionRenameRequest: requestSessionRename,
+        renderSlot,
+        renderFactorySlot,
+        useContextMenu,
+        useContextMenuOpener,
+        setSessionOrder: saveSessionOrder,
+        revealSessionId,
+        onSessionRevealed: acknowledgeSessionReveal,
+        home,
+        t
+      }
+    ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      SessionTree,
+      {
+        workOrder: orderBy === "work",
+        useSessionAccess,
+        useWorkspaceAccess,
+        usePanelInfo,
+        list,
+        shortcuts,
+        useSessionStatus,
+        onSessionRenameRequest: requestSessionRename,
+        renderSlot,
+        renderFactorySlot,
+        useContextMenu,
+        useContextMenuOpener,
+        workspaces: orderedWorkspaces,
+        ungroupedSessionIds: orderedUngroupedSessionIds,
+        workspaceReady,
+        nestWorkspaces: groupBy === "workspace-tree",
+        animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
+        groupExpansion,
+        setGroupExpanded: actions.setGroupExpanded,
+        setSessionOrder: saveSessionOrder,
+        rowState,
+        onLeaveArchivedOnly: leaveArchivedOnly,
+        startSession,
+        open: guardedOpen,
+        insertWorkspaceBefore,
+        revealSessionId,
+        onSessionRevealed: acknowledgeSessionReveal,
+        home,
+        t
+      }
+    )) }),
+    workspaceActionRequest !== null && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      WorkspaceDialogs,
+      {
+        request: workspaceActionRequest,
+        workspaces,
+        renameWorkspace,
+        deleteWorkspace,
+        settleWorkspaceAction,
+        t
+      },
+      `${workspaceActionRequest.action}/${workspaceActionRequest.workspaceId}`
+    )
+  ] });
+}
+
+// sidebar:./generated-sidebar-css
+var generated_sidebar_css_default = '/* src/vendor/workspace/rows/WorkspaceBrowser.module.css */\n.WorkspaceBrowser_root {\n  --workspace-toolbar-height: 36px;\n  --workspace-toolbar-gap: 0px;\n  position: relative;\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) {\n  flex: none;\n  max-height: 100cqh;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail):has(.WorkspaceBrowser_searchExpanded) {\n  height: 100cqh;\n}\n.WorkspaceBrowser_iconButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_iconButton:focus-visible,\n.WorkspaceBrowser_searchButton:focus-visible,\n.WorkspaceBrowser_clearButton:focus-visible {\n  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_iconButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_viewOptionsMenu {\n  min-width: 200px;\n}\n.WorkspaceBrowser_sectionHeader {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 4px;\n  height: var(--workspace-toolbar-height);\n  padding-left: var(--dsh-sidebar-row-padding);\n  margin-bottom: var(--workspace-toolbar-gap);\n  box-sizing: border-box;\n  border-radius: var(--dsw-radius-md);\n  overflow: hidden;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion {\n  transition:\n    margin-right 180ms var(--ds-ease-in-out),\n    padding-inline 180ms var(--ds-ease-in-out),\n    gap 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:not(:has(.WorkspaceBrowser_searchExpanded)) {\n  margin-right: -4px;\n  padding-right: 1px;\n}\n.WorkspaceBrowser_sectionLabel {\n  position: relative;\n  left: -1px;\n  flex: none;\n  max-width: 45%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  line-height: 20px;\n  opacity: 1;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    margin-right 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_sectionLabelHidden {\n  max-width: 0;\n  margin-right: -4px;\n  opacity: 0;\n  transform: translateX(-4px);\n  visibility: hidden;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_searchSlot {\n  flex: 1;\n  max-width: 28px;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  margin-left: auto;\n  padding-left: 0;\n  box-sizing: border-box;\n  transition: max-width 180ms var(--ds-ease-in-out), padding-left 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchSlotExpanded {\n  max-width: 100%;\n  padding-left: 0;\n}\n.WorkspaceBrowser_headerActions {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  max-width: 60px;\n  opacity: 1;\n  overflow: hidden;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_headerActionsHidden {\n  max-width: 0;\n  opacity: 0;\n  transform: translateX(4px);\n  visibility: hidden;\n  pointer-events: none;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_search {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 0;\n  width: 100%;\n  height: 28px;\n  margin: 0;\n  padding: 0;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  background: transparent;\n  cursor: text;\n  color: var(--dsw-alias-label-secondary);\n  overflow: hidden;\n  transition:\n    width 180ms var(--ds-ease-in-out),\n    padding 180ms var(--ds-ease-in-out),\n    border-color 180ms var(--ds-ease-in-out),\n    background-color 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:has(.WorkspaceBrowser_searchExpanded) {\n  margin-right: 0;\n  padding-inline: calc(var(--dsh-sidebar-paint-inset) + 1px);\n  gap: 0;\n}\n.WorkspaceBrowser_sectionHeader .WorkspaceBrowser_wide.WorkspaceBrowser_sectionLabelHidden {\n  margin-right: 0;\n}\n.WorkspaceBrowser_searchExpanded {\n  width: 100%;\n  height: 32px;\n  margin-inline: 0;\n  padding: 0 4px 0 0;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-md);\n  background: transparent;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_searchButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: inherit;\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton {\n  width: 28px;\n  height: 32px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n  .WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton:hover {\n    background: transparent;\n  }\n}\n.WorkspaceBrowser_searchInput {\n  flex: 1;\n  width: 0;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  opacity: 0;\n  pointer-events: none;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-primary);\n  transition: opacity 120ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchInput {\n  margin-left: -2px;\n  opacity: 1;\n  pointer-events: auto;\n}\n.WorkspaceBrowser_searchInput::placeholder {\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_clearButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_clearButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_sectionHeader {\n  gap: 0;\n  padding-left: 0;\n  margin-bottom: 12px;\n  justify-content: flex-start;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_headerActions {\n  max-width: none;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_iconButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_search {\n  width: 36px;\n  height: 36px;\n  padding: 0;\n  margin: 0 0 12px;\n  gap: 0;\n  border-radius: var(--dsw-radius-md);\n  border-color: transparent;\n  background: transparent;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_searchButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_rail .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_listArea {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: visible;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n  display: block;\n  margin-left: -4px;\n  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));\n  padding-left: 4px;\n  padding-right: calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width) - 2px);\n  overflow-x: hidden;\n  overflow-y: auto;\n  scrollbar-gutter: stable;\n}\n@container scroll-state(scrollable: bottom) {\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n    overflow-y: hidden;\n  }\n}\n.WorkspaceBrowser_treeBody {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  position: relative;\n}\n.WorkspaceBrowser_wide {\n  animation: WorkspaceBrowser_wide-in 200ms var(--ds-ease-in-out);\n}\n@keyframes WorkspaceBrowser_wide-in {\n  from {\n    opacity: 0;\n  }\n}\n.WorkspaceBrowser_list {\n  flex: 1;\n  min-height: 0;\n  overflow: visible;\n  padding-bottom: 16px;\n}\n.WorkspaceBrowser_flatList > * + *,\n.WorkspaceBrowser_searchTree > [role=treeitem] + [role=treeitem],\n.WorkspaceBrowser_groupSection > * + * {\n  margin-top: 2px;\n}\n.WorkspaceBrowser_searchStatus {\n  padding: 10px 12px;\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_skeletonRow {\n  display: flex;\n  align-items: flex-start;\n  gap: var(--dsh-sidebar-label-gap);\n  box-sizing: border-box;\n  min-height: 48px;\n  padding: 6px var(--dsh-sidebar-row-padding) 7px;\n}\n.WorkspaceBrowser_skeletonDot {\n  flex: none;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  corner-shape: round;\n}\n.WorkspaceBrowser_skeletonBars {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.WorkspaceBrowser_skeletonDot,\n.WorkspaceBrowser_skeletonBar {\n  background: var(--dsw-alias-bg-skeleton);\n  animation: WorkspaceBrowser_search-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite;\n}\n.WorkspaceBrowser_skeletonBar {\n  width: 65%;\n  height: 16px;\n  border-radius: var(--dsw-radius-xs);\n}\n.WorkspaceBrowser_skeletonBarWide {\n  width: 90%;\n  height: 13px;\n}\n@keyframes WorkspaceBrowser_search-skeleton {\n  0% {\n    opacity: 1;\n  }\n  40% {\n    opacity: 0.6;\n  }\n  80%, 100% {\n    opacity: 1;\n  }\n}\n.WorkspaceBrowser_groupSection {\n  position: relative;\n}\n.WorkspaceBrowser_groupSection + .WorkspaceBrowser_groupSection {\n  margin-top: 4px;\n}\n.WorkspaceBrowser_listTopDropIndicator,\n.WorkspaceBrowser_workspaceDropBefore::before,\n.WorkspaceBrowser_workspaceDropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: 0;\n  right: 0;\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.WorkspaceBrowser_listTopDropIndicator {\n  top: -8px;\n}\n.WorkspaceBrowser_listTopDropActive > .WorkspaceBrowser_workspaceDropBefore:first-child::before {\n  display: none;\n}\n.WorkspaceBrowser_workspaceDropBefore::before {\n  top: -8px;\n}\n.WorkspaceBrowser_workspaceDropAfter::after {\n  bottom: -8px;\n}\n.WorkspaceBrowser_sessionOverflowButton {\n  width: 100%;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0 var(--dsh-sidebar-row-padding) 0 calc(var(--dsh-sidebar-row-padding) + 16px + var(--dsh-sidebar-label-gap) + var(--dsh-workspace-indent, 0px));\n  background: transparent;\n  cursor: pointer;\n  text-align: left;\n  font-size: 12px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_groupSection > .WorkspaceBrowser_sessionOverflowButton {\n  margin-top: 0;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_sessionOverflowButton:hover {\n    background: transparent;\n    color: var(--dsw-alias-label-secondary);\n  }\n}\n.WorkspaceBrowser_empty {\n  padding: 16px 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n}\n.WorkspaceBrowser_emptyState {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 8px;\n  margin-top: 80px;\n  padding: 0 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n  line-height: 20px;\n}\n.WorkspaceBrowser_emptyState > svg {\n  margin-bottom: 4px;\n  color: var(--dsw-alias-label-caption);\n}\n.WorkspaceBrowser_emptyAction {\n  padding: 0;\n  border: none;\n  background: none;\n  cursor: pointer;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-link);\n}\n.WorkspaceBrowser_renameInput {\n  box-sizing: border-box;\n  width: 100%;\n  height: 44px;\n  padding: 7px 14px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-lg);\n  outline: none;\n  background: transparent;\n  font-size: 14px;\n  font-weight: 400;\n  line-height: 22px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_renameInput:disabled {\n  color: var(--dsw-alias-label-dimmed);\n}\n.WorkspaceBrowser_renameError {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteAction:not(:disabled) {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteStatus {\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_archiveActivity {\n  margin: 0 0 8px;\n  padding-left: 18px;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_archiveActivity li {\n  overflow-wrap: anywhere;\n}\n@media (pointer: coarse) {\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_renameInput {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .WorkspaceBrowser_wide {\n    animation: none;\n  }\n  .WorkspaceBrowser_skeletonDot,\n  .WorkspaceBrowser_skeletonBar {\n    animation: none;\n  }\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion,\n  .WorkspaceBrowser_search,\n  .WorkspaceBrowser_sectionLabel,\n  .WorkspaceBrowser_searchSlot,\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_headerActions {\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/rows/Rows.module.css */\n.Rows_projectRow,\n.Rows_sessionRow {\n  display: flex;\n  align-items: center;\n  gap: var(--dsh-sidebar-label-gap);\n  border-radius: var(--dsw-radius-md);\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background-clip: padding-box;\n  box-sizing: border-box;\n  padding: 0 8px;\n  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));\n  cursor: pointer;\n  -webkit-user-select: none;\n  user-select: none;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_sessionRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_dragPreview {\n  background: var(--dsw-specific-sidebar-fill);\n}\n.Rows_searchResultRow {\n  display: flex;\n  flex-direction: column;\n  align-items: stretch;\n  width: 100%;\n  min-height: 48px;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-lg);\n  padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background: transparent;\n  background-clip: padding-box;\n  cursor: pointer;\n  text-align: left;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_searchResultRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_searchResultRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_searchResultHeading {\n  display: flex;\n  align-items: center;\n  min-width: 0;\n}\n.Rows_searchResultTitle {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0 var(--dsh-sidebar-label-gap);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  line-height: 20px;\n}\n.Rows_searchResultMeta {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  margin-left: calc(16px + var(--dsh-sidebar-label-gap));\n}\n.Rows_searchResultWorkspace,\n.Rows_searchResultSnippet {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  line-height: 17px;\n}\n.Rows_searchResultWorkspace {\n  flex: none;\n  max-width: 40%;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_searchResultWorkspace:only-child {\n  max-width: 100%;\n}\n.Rows_searchResultSnippet {\n  flex: 1;\n  min-width: 0;\n  color: var(--dsw-alias-label-secondary);\n}\n.Rows_projectRow {\n  height: 32px;\n  align-items: center;\n  box-sizing: border-box;\n}\n.Rows_projectRow .Rows_rowActions {\n  height: 20px;\n}\n.Rows_sessionRow {\n  height: 32px;\n  gap: 0;\n}\n.Rows_sessionRow .Rows_title {\n  margin: 0 12px 0 var(--dsh-sidebar-label-gap);\n}\n.Rows_slot {\n  flex: none;\n  width: 16px;\n  height: 20px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_visuallyHidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip: rect(0 0 0 0);\n  white-space: nowrap;\n}\n.Rows_folderActive {\n  color: var(--dsw-alias-state-business-primary);\n}\n.Rows_projectRow .Rows_chevron {\n  display: none;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_chevron {\n    display: inline-flex;\n  }\n  .Rows_projectRow:hover .Rows_folder {\n    display: none;\n  }\n}\n.Rows_arrow {\n  transition: transform 150ms var(--ds-ease-in-out);\n}\n.Rows_arrowOpen {\n  transform: rotate(90deg);\n}\n.Rows_projectText {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.Rows_title {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  line-height: 20px;\n}\n.Rows_renameInput {\n  min-width: 0;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 0 2px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-sm);\n  background: var(--dsw-alias-button-elevated-fill);\n  color: inherit;\n  outline: none;\n}\n.Rows_sessionRow .Rows_title {\n  flex: 1;\n}\n.Rows_meta {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_time {\n  flex: none;\n  font-size: 10px;\n  line-height: 16px;\n  color: var(--dsw-alias-label-tertiary);\n  margin-inline-end: -1px;\n}\n.Rows_pinIndicator {\n  display: inline-flex;\n  flex: none;\n  width: 16px;\n  height: 20px;\n  align-items: center;\n  justify-content: center;\n  margin-left: 6px;\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_sessionRow.Rows_archived .Rows_title,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultTitle,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultWorkspace,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultSnippet {\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_dot {\n  flex: none;\n}\n.Rows_rowActions {\n  flex: none;\n  display: none;\n  align-items: center;\n  gap: 12px;\n}\n.Rows_sessionRow .Rows_rowActions {\n  margin-left: 1px;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_rowActions,\n  .Rows_searchResultRow:hover .Rows_rowActions {\n    display: inline-flex;\n  }\n}\n.Rows_projectRow.Rows_menuOpen .Rows_rowActions {\n  display: inline-flex;\n}\n.Rows_rowQuickActions {\n  display: contents;\n}\n.Rows_searchResultHeading .Rows_rowActions {\n  margin-left: auto;\n}\n.Rows_rowResting {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_rowResting .Rows_pinIndicator {\n  margin-left: 0;\n}\n@media (hover: hover) {\n  .Rows_sessionRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n  .Rows_sessionRow:hover .Rows_rowActions,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowActions,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow:hover .Rows_rowResting,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowResting,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowResting {\n    display: none;\n  }\n  .Rows_sessionRow:hover .Rows_title,\n  .Rows_sessionRow.Rows_menuOpen .Rows_title {\n    text-overflow: clip;\n  }\n}\n@media (hover: none) {\n  .Rows_projectRow .Rows_rowActions,\n  .Rows_searchResultRow .Rows_rowActions,\n  .Rows_sessionRow .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow .Rows_timestamp,\n  .Rows_sessionRow:has(.Rows_pinnedAction) .Rows_pinIndicator,\n  .Rows_projectRow[aria-expanded=false] .Rows_rowActions {\n    display: none;\n  }\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > *,\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > [data-slot-item] > * {\n    display: var(--workspace-touch-action-display, none);\n  }\n  .Rows_sessionRow .Rows_pinnedAction {\n    --workspace-touch-action-display: inline-flex;\n    order: -1;\n  }\n}\n.Rows_projectRow.Rows_menuOpen,\n.Rows_sessionRow.Rows_menuOpen {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_sessionRow.Rows_dropBefore,\n.Rows_sessionRow.Rows_dropAfter {\n  position: relative;\n}\n.Rows_sessionRow.Rows_dropBefore::before,\n.Rows_sessionRow.Rows_dropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: calc(-1 * var(--dsh-sidebar-paint-inset));\n  right: calc(4px - var(--dsh-sidebar-paint-inset));\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.Rows_sessionRow.Rows_dropBefore::before {\n  top: -7px;\n}\n.Rows_sessionRow.Rows_dropAfter::after {\n  bottom: -7px;\n}\n.Rows_hoverContent {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.Rows_hoverTitle {\n  font-size: 14px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-primary);\n  overflow-wrap: break-word;\n}\n.Rows_hoverPath {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n  word-break: break-all;\n}\n.Rows_hoverTime {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n}\n.Rows_hoverStatus {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-tertiary);\n}\n.Rows_hoverArchived svg {\n  flex-shrink: 0;\n  margin: 0 -4px;\n}\n.Rows_iconButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  margin: -4px;\n  border: none;\n  border-radius: var(--dsw-radius-xs);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_iconButton > svg {\n  width: 14px;\n  height: 14px;\n}\n.Rows_iconButton:focus-visible {\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .Rows_iconButton:hover {\n    color: var(--dsw-alias-label-primary);\n  }\n}\n.Rows_chevron {\n  color: var(--dsw-alias-label-caption);\n}\n@media (prefers-reduced-motion: reduce) {\n  .Rows_arrow {\n    animation: none;\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/WorkspacePicker.module.css */\n.WorkspacePicker_modalAction {\n  min-width: 72px;\n}\n.WorkspacePicker_modalError,\n.WorkspacePicker_menuStatus {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n}\n.WorkspacePicker_modalError {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspacePicker_menuStatus,\n.WorkspacePicker_pathSuffix {\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspacePicker_disambiguated {\n  display: flex;\n  gap: 4px;\n  min-width: 0;\n}\n.WorkspacePicker_title,\n.WorkspacePicker_pathSuffix {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.WorkspacePicker_pathSuffix {\n  flex: none;\n  max-width: 75%;\n}\n';
+
+// src/client.tsx
+var import_jsx_runtime5 = require("react/jsx-runtime");
+var namespace = "recentWorkSort";
+var preferenceKey = "dsh-recent-work-sort.order.v1";
+var labels = {
+  en: { recentWork: "Recent work" },
+  zh: { recentWork: "\u6700\u8FD1\u5DE5\u4F5C" },
+  ja: { recentWork: "\u6700\u8FD1\u306E\u4F5C\u696D" },
+  es: { recentWork: "Actividad reciente" },
+  fr: { recentWork: "Travail r\xE9cent" },
+  de: { recentWork: "Letzte Arbeit" },
+  ru: { recentWork: "\u041D\u0435\u0434\u0430\u0432\u043D\u044F\u044F \u0440\u0430\u0431\u043E\u0442\u0430" },
+  pt: { recentWork: "Atividade recente" }
+};
+function loadPreference() {
+  try {
+    return localStorage.getItem(preferenceKey) === "work";
+  } catch {
+    return false;
+  }
+}
+var SidebarFallback = class extends import_react5.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(cause) {
+    console.warn("Recent work sort: restored the built-in sidebar", cause);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+};
+function RecentWorkBrowser(props) {
+  const [workOrderEnabled, setEnabled] = (0, import_react5.useState)(loadPreference);
+  const setWorkOrderEnabled = (0, import_react5.useCallback)((enabled) => {
+    setEnabled(enabled);
+    try {
+      if (enabled) localStorage.setItem(preferenceKey, "work");
+      else localStorage.removeItem(preferenceKey);
+    } catch {
+    }
+  }, []);
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("style", { children: generated_sidebar_css_default }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(WorkspaceBrowser, { ...props, workOrderEnabled, setWorkOrderEnabled })
+  ] });
+}
+var inject = ["slots", "locale", "remote", "remote.pluginInventory"];
+function apply(ctx) {
+  ctx.effect(() => ctx.locale.register(namespace, labels), "recent work sort: translations");
+  const t = ctx.locale.bind(namespace);
+  ctx.effect(() => watchHostReady(ctx, () => attachSidebar(ctx.slots, (Official) => {
+    return function RecentWorkSidebar(props) {
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(SidebarFallback, { fallback: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Official, { ...props }), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(RecentWorkBrowser, { ...props, recentWorkLabel: t("recentWork") }) });
+    };
+  })), "recent work sort: sidebar");
+}
+
+    return module.exports;
+  }
+});
