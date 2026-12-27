@@ -61,7 +61,7 @@ function RecentWorkBrowser(props: WorkspaceBrowserProps & { recentWorkLabel: str
   )
 }
 
-export const inject = ['slots', 'locale', 'remote', 'remote.pluginInventory']
+export const inject = ['slots', 'locale', 'remote', 'remote:pluginInventory']
 
 export function apply(ctx: any) {
   ctx.effect(() => ctx.locale.register(namespace, labels), 'recent work sort: translations')

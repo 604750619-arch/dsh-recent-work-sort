@@ -1,21 +1,23 @@
-/** Verify the packed Recent work bundle through the signed rc.5 desktop plugin manager. */
+/** Verify the packed Recent work bundle through the signed rc.1 desktop plugin manager. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { copyFile, cp, mkdtemp, mkdir, readFile, realpath, rm } from 'node:fs/promises'
+import { copyFile, cp, mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
+import { assertBackgroundApp, backgroundGuardModule, backgroundGuardScript } from './background-window.mjs'
 import { connectInspector, timeout } from './desktop-inspector.mjs'
 
 const [appArg, tarballArg, playwrightArg, fusesArg] = process.argv.slice(2)
 assert.ok(appArg && tarballArg && playwrightArg && fusesArg,
-  'Usage: node test/desktop-lifecycle.mjs <signed rc.5 App copy> <bundle.tgz|--baseline> <Playwright entry> <@electron/fuses entry>')
+  'Usage: node test/desktop-lifecycle.mjs <signed 0.4.0-rc.1 App copy> <bundle.tgz|--baseline> <Playwright entry> <@electron/fuses entry>')
 assert.equal(process.platform, 'darwin')
 const appSource = await realpath(resolve(appArg))
-assert.equal(basename(appSource), 'DeepSeek Harness.app', 'Use a signed rc.5 copy with its original name')
+assert.equal(basename(appSource), 'DeepSeek Harness.app', 'Use a signed 0.4.0-rc.1 copy with its original name')
 assert.ok(!appSource.startsWith('/Applications/') && !appSource.startsWith(join(homedir(), 'Applications') + '/'),
   'Pass a separate, untouched copy of the official app')
 const baselineOnly = tarballArg === '--baseline'
@@ -25,7 +27,7 @@ execFileSync('/usr/bin/codesign', ['--verify', '--strict', appSource])
 const require = createRequire(import.meta.url)
 const { chromium } = require(resolve(playwrightArg))
 const version = execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleShortVersionString', join(appSource, 'Contents/Info.plist')], { encoding: 'utf8' }).trim()
-assert.equal(version, '0.3.0-rc.5')
+assert.equal(version, '0.4.0-rc.1')
 const { FuseV1Options, getCurrentFuseWire } = require(resolve(fusesArg))
 const fuses = await getCurrentFuseWire(appSource)
 assert.equal(fuses[FuseV1Options.EnableNodeCliInspectArguments], 49, 'Desktop must pause before running its packaged entry')
@@ -47,12 +49,14 @@ execFileSync('/usr/bin/ditto', [appSource, bundle])
 execFileSync('/usr/bin/codesign', ['--verify', '--strict', bundle])
 const executable = join(bundle, 'Contents/MacOS/DeepSeek Harness')
 assert.equal(await realpath(executable), executable)
-const paths = Object.fromEntries(['home', 'dsh', 'agents', 'electron', 'session', 'logs', 'tmp', 'appData', 'Alpha', 'Beta'].map(name => [name, join(state, name)]))
+const paths = Object.fromEntries(['home', 'dsh', 'agents', 'electron', 'session', 'logs', 'tmp', 'appData', 'Alpha', 'Beta', 'Extra'].map(name => [name, join(state, name)]))
 await Promise.all(Object.values(paths).map(path => mkdir(path)))
 paths.Nested = join(paths.Alpha, 'Nested')
 await mkdir(paths.Nested)
 const profile = join(paths.dsh, 'profiles', 'desktop')
 const archive = join(state, 'recent-work.tgz')
+const guardModule = join(state, 'background-window.mjs')
+await writeFile(guardModule, backgroundGuardModule)
 if (archiveSource) await copyFile(archiveSource, archive)
 if (oldOverride) {
   await mkdir(profile, { recursive: true })
@@ -128,7 +132,7 @@ async function until(action, label, milliseconds = 18_000) {
 }
 
 let renderFallbacks = 0
-async function launch(pickedNames = ['Beta', 'Alpha', 'Nested']) {
+async function launch(pickedNames = ['Beta', 'Alpha', 'Extra']) {
   const environment = {
     HOME: paths.home, USERPROFILE: paths.home, CFFIXED_USER_HOME: paths.home, ZDOTDIR: paths.home, TMPDIR: `${paths.tmp}/`,
     XDG_CONFIG_HOME: paths.home, XDG_CACHE_HOME: paths.home, XDG_STATE_HOME: paths.home,
@@ -157,29 +161,26 @@ async function launch(pickedNames = ['Beta', 'Alpha', 'Nested']) {
   let browser
   try {
     const getEndpoint = (name) => until(() => { assert.ok(endpoints.has(name)); return endpoints.get(name) }, `Missing ${name} endpoint`)
-    inspector = await connectInspector(await getEndpoint('Debugger'))
-    const isolation = await inspector.evaluate(`(() => {
-      const { app, dialog } = process.getBuiltinModule('module').createRequire(process.execPath)('electron')
-      if (app.isReady()) throw new Error('App startup already ran')
-      const paths = ${JSON.stringify(paths)}
-      app.setPath('home', paths.home)
-      app.setPath('appData', paths.appData)
-      app.setPath('userData', paths.electron)
-      app.setPath('sessionData', paths.session)
-      const setAppLogsPath = app.setAppLogsPath.bind(app)
-      app.setAppLogsPath = () => setAppLogsPath(paths.logs)
-      app.setAppLogsPath()
-      const picked = ${JSON.stringify(pickedNames.map(name => paths[name]))}
-      dialog.showOpenDialog = async () => ({ canceled: picked.length === 0, filePaths: picked.splice(0, 1) })
-      const ignoreProtocolRegistration = () => { console.log('Prevented protocol registration for test instance'); return false }
-      app.setAsDefaultProtocolClient = ignoreProtocolRegistration
-      if (app.setAsDefaultProtocolClient !== ignoreProtocolRegistration) throw new Error('Could not isolate protocol registration')
-      return { packaged: app.isPackaged, appPath: app.getAppPath(), home: app.getPath('home'),
-        appData: app.getPath('appData'), userData: app.getPath('userData'),
-        sessionData: app.getPath('sessionData'), logs: app.getPath('logs') }
-    })()`)
-    assert.deepEqual(isolation, { packaged: true, appPath: join(bundle, 'Contents/Resources/app.asar'),
-      home: paths.home, appData: paths.appData, userData: paths.electron, sessionData: paths.session, logs: paths.logs })
+    const asarPath = join(bundle, 'Contents/Resources/app.asar')
+    const bundleURL = pathToFileURL(asarPath).href
+    const shimURL = pathToFileURL(guardModule).href
+    const inspect = await getEndpoint('Debugger')
+    inspector = await connectInspector(inspect, async evaluate => {
+      const guard = backgroundGuardScript(paths, pickedNames.map(name => paths[name]), bundleURL, shimURL)
+      assert.equal(await evaluate(guard), true)
+    })
+    assert.ok(inspector.entryScript === `${bundleURL}/lib/main.js` || inspector.entryScript === shimURL,
+      'Expected the debugger to stop at the linked window guard or App entry')
+    let isolation = await inspector.evaluate('globalThis.dshTestBackgroundIsolation')
+    if (isolation === undefined) {
+      assert.equal(inspector.entryScript, shimURL, 'Only the window guard may execute before isolation is verified')
+      assert.equal(await inspector.resumeToPause(), shimURL, 'The window guard must pause again before the App entry runs')
+      isolation = await inspector.evaluate('globalThis.dshTestBackgroundIsolation')
+    }
+    assert.deepEqual(isolation, { packaged: true, appPath: asarPath,
+      home: paths.home, appData: paths.appData, userData: paths.electron, sessionData: paths.session, logs: paths.logs },
+      'The packaged main entry must be linked to the window guard before it can execute')
+    assertBackgroundApp(processHandle.pid)
     await inspector.send('Debugger.resume')
     browser = await chromium.connectOverCDP(await getEndpoint('DevTools'))
     const context = browser.contexts()[0]
@@ -188,6 +189,9 @@ async function launch(pickedNames = ['Beta', 'Alpha', 'Nested']) {
       assert.ok(page, context.pages().map(page => page.url()).join(', '))
       return page
     }, 'Desktop application window did not load', 55_000)
+    assert.ok(await inspector.evaluate('globalThis.dshTestBackgroundGuards.windows') > 0)
+    assertBackgroundApp(processHandle.pid)
+    console.log('PASS: the signed test App started with no on-screen window or foreground activation')
     page.setDefaultTimeout(12_000)
     page.on('pageerror', error => console.error('Renderer error:', error))
     page.on('console', entry => {
@@ -195,6 +199,8 @@ async function launch(pickedNames = ['Beta', 'Alpha', 'Nested']) {
       if (entry.type() === 'error') console.error('Renderer console:', entry.text().slice(0, 800))
     })
     async function close() {
+      let visibilityError
+      try { assertBackgroundApp(processHandle.pid) } catch (error) { visibilityError = error }
       await browser.close().catch(() => {})
       if (inspector.socket.readyState === WebSocket.OPEN && processHandle.exitCode === null && processHandle.signalCode === null) {
         try { await inspector.evaluate("process.getBuiltinModule('module').createRequire(process.execPath)('electron').app.quit()") } catch (error) {
@@ -208,6 +214,7 @@ async function launch(pickedNames = ['Beta', 'Alpha', 'Nested']) {
       })
       assert.match(stdout, /Prevented protocol registration for test instance/)
       assert.deepEqual(status, [0, null])
+      if (visibilityError) throw visibilityError
       console.log('PASS: app exited cleanly after suppressing dsh:// registration')
     }
     return { page, close }
@@ -299,6 +306,7 @@ try {
     const pluginButtons = () => page.getByRole('button', { name: /^(Plugins|插件)$/i, exact: true })
     const panel = () => page.locator('[data-plugin-panel]')
     const pluginCard = () => panel().locator(`[data-plugin-package="${packageName}"]`)
+    const detail = () => panel().locator(`[data-plugin-detail="${packageName}"]`)
     const openPanel = async () => {
       if (!await panel().isVisible()) await pluginButtons().first().click()
       await panel().waitFor()
@@ -307,9 +315,14 @@ try {
       if (await panel().isVisible()) await page.getByRole('button', { name: /^(New session|新建会话|新会话)$/i }).first().click()
       await panel().waitFor({ state: 'hidden' })
     }
-    const switchBundle = async enabled => {
+    const openDetail = async () => {
       await openPanel()
-      const toggle = pluginCard().getByRole('switch')
+      if (!await detail().isVisible()) await pluginCard().getByRole('button').click()
+      await detail().waitFor()
+    }
+    const switchBundle = async enabled => {
+      await openDetail()
+      const toggle = detail().getByRole('switch').first()
       assert.equal(await toggle.getAttribute('aria-checked'), String(!enabled))
       await toggle.click()
       await until(async () => assert.equal(await toggle.getAttribute('aria-checked'), String(enabled)), 'Bundle switch did not settle')
@@ -331,9 +344,9 @@ try {
       await closePanel()
     }
     const uninstall = async () => {
-      await openPanel()
-      await pluginCard().getByRole('button', { name: /^(View |查看)/i }).click()
-      await panel().getByRole('button', { name: /^(Uninstall |卸载 )/i }).click()
+      await openDetail()
+      await detail().locator('button[aria-haspopup="menu"]').first().click()
+      await page.getByRole('menuitem', { name: /^(Uninstall|卸载)$/i, exact: true }).click()
       await page.getByRole('dialog').getByRole('button', { name: /^(Uninstall|卸载)$/i, exact: true }).click()
       await until(async () => assert.equal(await installedSpec(), undefined), 'Plugin dependency remains after uninstall')
       await closePanel()
@@ -470,6 +483,41 @@ try {
       await expectRank(nextRank, 'Unpin did not restore work order')
       if (keep) await page.screenshot({ path: join(state, 'recent-work.png') })
       console.log('PASS: manual order survives work sorting, and native pin and unpin still work')
+
+      if (extended) {
+        const search = /^(Search sessions|搜索会话)$/i
+        await page.getByRole('button', { name: search }).click()
+        const input = page.getByPlaceholder(search)
+        await input.fill('QA4')
+        const results = page.getByRole('tree', { name: /^(Search results|搜索结果)$/i })
+        await results.getByRole('treeitem').filter({ hasText: /Beta session QA4/ }).waitFor({ timeout: 45_000 })
+        await input.press('Escape')
+        await results.waitFor({ state: 'hidden' })
+        await expectRank(nextRank, 'Searching session content changed work order')
+        console.log('PASS: streaming search returns a match from the body of another session')
+
+        const edit = /^(Edit workspace|编辑工作区)(?:…|\.\.\.)?$/i
+        const addFolder = /^(Add folder|添加文件夹)$/i
+        const betaRow = workRow('Beta')
+        const openWorkspaceEditor = async () => {
+          await waitMenu(betaRow, edit)
+          await page.getByRole('menuitem', { name: edit }).click()
+          const editor = page.getByRole('dialog', { name: edit })
+          await editor.waitFor()
+          return editor
+        }
+        let editor = await openWorkspaceEditor()
+        await editor.getByRole('button', { name: addFolder }).click()
+        await editor.getByRole('button', { name: /^(Remove Extra|移除 Extra)$/i }).waitFor()
+        await editor.getByRole('button', { name: /^(Save|保存)$/i }).click()
+        await editor.waitFor({ state: 'hidden' })
+        editor = await openWorkspaceEditor()
+        await editor.getByRole('button', { name: /^(Remove Extra|移除 Extra)$/i }).waitFor()
+        await editor.getByRole('button', { name: /^(Cancel|取消)$/i }).click()
+        await editor.waitFor({ state: 'hidden' })
+        await expectRank(nextRank, 'Editing workspace folders changed work order')
+        console.log('PASS: the native workspace editor saves and reloads a second folder while Recent work is selected')
+      }
 
       await app.close()
       app = undefined

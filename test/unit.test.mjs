@@ -71,12 +71,13 @@ test('tree rank bubbles eligible starts to ancestors and leaves sibling ties sta
 function officialEntry() {
   function WorkspaceBrowser(orderBy) {
     const baseOrder=orderBy==='updated'
-    return baseOrder ? 'data-sidebar-workspace-header' : null
+    return baseOrder ? ['data-sidebar-workspace-header', 'sidebar.workspaces.header.action'] : null
   }
   const children = Object.fromEntries([
-    'sidebar.workspaces.directoryFlow', 'sidebar.workspaces.session.row.action',
-    'sidebar.session.row.leading', 'sidebar.session.row.trailing', 'sidebar.session.row.hover',
-  ].map(key => [key, {}]))
+    'sidebar.workspaces.directoryFlow', 'sidebar.workspaces.header.action',
+    'sidebar.workspaces.session.row.action', 'sidebar.session.row.leading',
+    'sidebar.session.row.trailing', 'sidebar.session.row.hover',
+  ].map(key => [key, { kind: key.endsWith('directoryFlow') ? 'single' : 'list', scope: 'root' }]))
   return {
     component: WorkspaceBrowser,
     module: '@deepseek-ai/dsh-client-ui-workspace',
@@ -144,6 +145,23 @@ test('adapter skips legacy entries, releases on competing entries and rolls back
   assert.equal(entry.component, previous)
 })
 
+test('adapter leaves the official sidebar when its child contract differs', () => {
+  const decorate = () => function RecentWorkSidebar() {}
+  for (const change of [
+    children => { delete children['sidebar.workspaces.header.action'] },
+    children => { children['sidebar.unfamiliar'] = { kind: 'list', scope: 'root' } },
+    children => { children['sidebar.workspaces.directoryFlow'].kind = 'list' },
+  ]) {
+    const entry = officialEntry()
+    const official = entry.component
+    change(entry.children)
+    const { slots, notifications } = ledger(entry)
+    attachSidebar(slots, decorate)()
+    assert.equal(entry.component, official)
+    assert.equal(notifications(), 0)
+  }
+})
+
 test('Host readiness rejects a failed Host and ignores stale and post-disposal RPC responses', async () => {
   const requests = []
   const events = new Map()
@@ -194,6 +212,6 @@ test('prebuilt Client registers the exact manifest package ID without loading co
   runInNewContext(client, { window: { __ModuleLoader__: { load(row) { registered = row } } } })
   assert.equal(registered.id, pkg.name)
   assert.equal(typeof registered.factory, 'function')
-  assert.deepEqual(pkg.engines, { dsh: '0.3.0-rc.5' })
+  assert.deepEqual(pkg.engines, { dsh: '0.4.0-rc.1' })
   assert.equal(Object.keys(pkg.scripts).some(name => /^(pre|post)?install$/.test(name)), false)
 })

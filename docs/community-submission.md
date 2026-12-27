@@ -1,25 +1,19 @@
-# 社区目录投稿草稿
+# 社区目录投稿
 
-这份草稿供维护者审核。完成 [兼容性及验收](../README.md#兼容性) 后，再确定公开仓库所有者、仓库名和发布标签。
+插件源码在公开 GitHub 仓库维护，通过固定版本的 Release 附件分发已构建的 Bundle。现有收录 PR 只修改社区目录中的一份 YAML。通过自动检查并由维护者合并后，目录会同步到 dsh-market 与 DeepSeek Harness「发现」。[收录 PR](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26515) · [市场发布指南](https://dshmarket.com/zh/guides/publish-a-plugin/)
 
-## 分发方式
+## 目录条目
 
-计划用独立 GitHub 仓库维护源码，通过固定版本的 GitHub Release 提供预构建 `.tgz`。仓库应公开、添加 `dsh-plugin` topic、创建满 1 天，根 `package.json` 保留 `dsh.bundle` 声明。GitHub Release 独立于可选的 npm 发布。如启用 npm 分发，填写清单的 `repository` 并使其指向同一个公开仓库。[收录规则](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) · [dsh-market 发布指南](https://dshmarket.com/zh/guides/publish-a-plugin/)
-
-2026-12-25 查询 npm 公共 registry 时，`dsh-recent-work-sort` 返回 404。正式公开前请再查一次，并核对实际账号下的 GitHub 仓库名。
-
-## 单文件目录条目
-
-路径使用 `data/plugins/OWNER__REPO.yml`。提交前替换 `OWNER` 和 `REPO`，并核对下例中的 `v0.1.0` 与发行附件名是否和实际 Release 相同。确认链接可公开下载。
+文件路径为 `data/plugins/604750619-arch__dsh-recent-work-sort.yml`。
 
 ```yaml
-url: https://github.com/OWNER/REPO
-name: OWNER/REPO
+url: https://github.com/604750619-arch/dsh-recent-work-sort
+name: 604750619-arch/dsh-recent-work-sort
 category: ui
 description:
-  en: Adds a Recent work sort option to the desktop workspace sidebar, based on when sessions start a new turn.
-  zh: 为桌面工作区侧栏增加「最近工作」排序，按会话新一轮开始执行的时间排列。
-tarball: https://github.com/OWNER/REPO/releases/download/v0.1.0/dsh-recent-work-sort-0.1.0.tgz
+  en: Adds first-step Recent work sorting to the macOS Apple Silicon workspace sidebar in DSH 0.4.0-rc.1.
+  zh: 为 macOS Apple Silicon 上的 DSH 0.4.0-rc.1 侧栏增加按会话首步时间排列的「最近工作」排序。
+tarball: https://github.com/604750619-arch/dsh-recent-work-sort/releases/download/v0.2.0/dsh-recent-work-sort-0.2.0.tgz
 ```
 
-如果需要为市场卡片提供图标，在条目中加 `icon`，填写 GitHub 托管的 PNG、JPEG 或 WebP 链接。需要截图时，在插件仓库的 `package.json` 旁放置 `screenshots.json`，引用 1 到 8 张用合成会话生成的图片。收录 PR 只新增上面的 YAML 文件，目录 README 由社区仓库自动生成。PR 需通过自动校验和维护者审核。[目录字段和审核要求](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
+更新目录条目前，从公开附件地址回下载归档并核对 SHA-256。清单和目录描述都应标注该归档覆盖的具体宿主版本。[收录规则](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)

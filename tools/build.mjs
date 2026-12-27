@@ -10,7 +10,6 @@ const platformImports = ['react', 'react/*', '@deepseek-ai/*']
 const cssModule = './generated-sidebar-css'
 const vendor = {
   '@deepseek-ai/dsh-api-workspace-controller/default-workspace': './src/vendor/dsh-api-workspace-controller/default-workspace.ts',
-  '@deepseek-ai/dsh-api-session-controller/client/directories': './src/vendor/dsh-api-session-controller/client/sessions/directories.ts',
   '@deepseek-ai/dsh-util-text-search': './src/vendor/dsh-util-text-search/index.ts',
   '@deepseek-ai/dsh-util-values': './src/vendor/dsh-util-values/index.ts',
   '@deepseek-ai/dsh-util-workspace-path': './src/vendor/dsh-util-workspace-path/index.ts',

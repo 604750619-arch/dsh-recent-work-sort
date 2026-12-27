@@ -1,26 +1,31 @@
 const sidebarSlot = 'sidebar.workspaces'
 const officialModule = '@deepseek-ai/dsh-client-ui-workspace'
-const childSlots = [
-  'sidebar.workspaces.directoryFlow',
-  'sidebar.workspaces.session.row.action',
-  'sidebar.session.row.leading',
-  'sidebar.session.row.trailing',
-  'sidebar.session.row.hover',
-]
+const childSlots = {
+  'sidebar.workspaces.directoryFlow': 'single',
+  'sidebar.workspaces.header.action': 'list',
+  'sidebar.workspaces.session.row.action': 'list',
+  'sidebar.session.row.leading': 'list',
+  'sidebar.session.row.trailing': 'list',
+  'sidebar.session.row.hover': 'list',
+}
 
 function isCompatible(entry) {
   if (entry?.module !== officialModule || (entry.options.priority ?? 0) !== 0) return false
   if (!entry.store || entry.locale !== 'workspace' || typeof entry.inject !== 'function') return false
-  if (!childSlots.every(key => Object.hasOwn(entry.children ?? {}, key))) return false
+  // The replacement must render every child the official sidebar owns.
+  const children = entry.children ?? {}
+  const expected = Object.entries(childSlots)
+  if (Object.keys(children).length !== expected.length) return false
+  if (!expected.every(([key, kind]) => children[key]?.kind === kind && children[key].scope === 'root')) return false
   const component = Object.getOwnPropertyDescriptor(entry, 'component')
   if (!component?.writable || component.value?.name !== 'WorkspaceBrowser') return false
   const source = Function.prototype.toString.call(component.value)
-  return source.includes('data-sidebar-workspace-header') && source.includes('const baseOrder=orderBy===')
+  return source.includes('data-sidebar-workspace-header') && source.includes('sidebar.workspaces.header.action')
     && !source.includes('orderSessionsByWork') && !source.includes('workOrder')
 }
 
 function invalidate(slots) {
-  // rc.5 has no public component-update method. A transient losing entry
+  // rc.1 has no public component-update method. A transient losing entry
   // advances the slot version without changing which sidebar renders.
   const priority = Math.max(0, ...slots.entries(sidebarSlot).map(entry => entry.options.priority ?? 0)) + 1
   const dispose = slots.register({ name: sidebarSlot, priority }, () => null)

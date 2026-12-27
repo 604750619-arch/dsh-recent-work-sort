@@ -2,8 +2,8 @@
 
 The workspace browser and supporting sources in `src/vendor/`, including
 the bundled portions of those sources, derive from DeepSeek Harness
-`dsh-v0.3.0-rc.5` at commit
-[`42235f1263a2e7bd2e07617d27f498dcbb77a261`](https://github.com/deepseek-ai/deepseek-harness/tree/42235f1263a2e7bd2e07617d27f498dcbb77a261).
+`dsh-v0.4.0-rc.1` at commit
+[`a27af8b2726eccfcbdbffc1c79b5100248bb81bc`](https://github.com/deepseek-ai/deepseek-harness/tree/a27af8b2726eccfcbdbffc1c79b5100248bb81bc).
 The upstream MIT license and copyright notice are in `LICENSE`.
 `WorkspaceBrowser.tsx` and `work-recency.ts` include the Recent work changes.
 

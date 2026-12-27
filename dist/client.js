@@ -33,21 +33,25 @@ var import_react5 = require("react");
 // src/sidebar-adapter.mjs
 var sidebarSlot = "sidebar.workspaces";
 var officialModule = "@deepseek-ai/dsh-client-ui-workspace";
-var childSlots = [
-  "sidebar.workspaces.directoryFlow",
-  "sidebar.workspaces.session.row.action",
-  "sidebar.session.row.leading",
-  "sidebar.session.row.trailing",
-  "sidebar.session.row.hover"
-];
+var childSlots = {
+  "sidebar.workspaces.directoryFlow": "single",
+  "sidebar.workspaces.header.action": "list",
+  "sidebar.workspaces.session.row.action": "list",
+  "sidebar.session.row.leading": "list",
+  "sidebar.session.row.trailing": "list",
+  "sidebar.session.row.hover": "list"
+};
 function isCompatible(entry) {
   if (entry?.module !== officialModule || (entry.options.priority ?? 0) !== 0) return false;
   if (!entry.store || entry.locale !== "workspace" || typeof entry.inject !== "function") return false;
-  if (!childSlots.every((key) => Object.hasOwn(entry.children ?? {}, key))) return false;
+  const children = entry.children ?? {};
+  const expected = Object.entries(childSlots);
+  if (Object.keys(children).length !== expected.length) return false;
+  if (!expected.every(([key, kind]) => children[key]?.kind === kind && children[key].scope === "root")) return false;
   const component = Object.getOwnPropertyDescriptor(entry, "component");
   if (!component?.writable || component.value?.name !== "WorkspaceBrowser") return false;
   const source = Function.prototype.toString.call(component.value);
-  return source.includes("data-sidebar-workspace-header") && source.includes("const baseOrder=orderBy===") && !source.includes("orderSessionsByWork") && !source.includes("workOrder");
+  return source.includes("data-sidebar-workspace-header") && source.includes("sidebar.workspaces.header.action") && !source.includes("orderSessionsByWork") && !source.includes("workOrder");
 }
 function invalidate(slots) {
   const priority = Math.max(0, ...slots.entries(sidebarSlot).map((entry) => entry.options.priority ?? 0)) + 1;
@@ -167,6 +171,7 @@ var WorkspaceBrowser_default = {
   rail: "WorkspaceBrowser_rail",
   searchExpanded: "WorkspaceBrowser_searchExpanded",
   iconButton: "WorkspaceBrowser_iconButton",
+  headerActionList: "WorkspaceBrowser_headerActionList",
   searchButton: "WorkspaceBrowser_searchButton",
   clearButton: "WorkspaceBrowser_clearButton",
   viewOptionsMenu: "WorkspaceBrowser_viewOptionsMenu",
@@ -182,17 +187,20 @@ var WorkspaceBrowser_default = {
   wide: "WorkspaceBrowser_wide",
   searchInput: "WorkspaceBrowser_searchInput",
   listArea: "WorkspaceBrowser_listArea",
+  collapsing: "WorkspaceBrowser_collapsing",
   treeBody: "WorkspaceBrowser_treeBody",
   "wide-in": "WorkspaceBrowser_wide-in",
   list: "WorkspaceBrowser_list",
   flatList: "WorkspaceBrowser_flatList",
   searchTree: "WorkspaceBrowser_searchTree",
   groupSection: "WorkspaceBrowser_groupSection",
-  searchStatus: "WorkspaceBrowser_searchStatus",
+  searchTail: "WorkspaceBrowser_searchTail",
+  searchMore: "WorkspaceBrowser_searchMore",
   skeletonRow: "WorkspaceBrowser_skeletonRow",
   skeletonDot: "WorkspaceBrowser_skeletonDot",
   skeletonBars: "WorkspaceBrowser_skeletonBars",
   skeletonBar: "WorkspaceBrowser_skeletonBar",
+  skeletonPulse: "WorkspaceBrowser_skeletonPulse",
   "search-skeleton": "WorkspaceBrowser_search-skeleton",
   skeletonBarWide: "WorkspaceBrowser_skeletonBarWide",
   listTopDropIndicator: "WorkspaceBrowser_listTopDropIndicator",
@@ -212,33 +220,7 @@ var WorkspaceBrowser_default = {
 
 // src/vendor/workspace/rows/WorkspaceDialogs.tsx
 var import_jsx_runtime = require("react/jsx-runtime");
-function WorkspaceDialogs({ request, workspaces, renameWorkspace, deleteWorkspace, settleWorkspaceAction, t }) {
-  const composingRef = (0, import_react.useRef)(false);
-  const renameTarget = request.action === "rename" ? request : null;
-  const [renameDraft, setRenameDraft] = (0, import_react.useState)(request.displayTitle);
-  const [renaming, setRenaming] = (0, import_react.useState)(false);
-  const [renameError, setRenameError] = (0, import_react.useState)(null);
-  const renameTrimmed = renameDraft.trim();
-  const renameDuplicate = renameTarget !== null && renameTrimmed !== "" && workspaces.some((w) => w.workspaceId !== renameTarget.workspaceId && w.title === renameTrimmed);
-  const renameBlocked = renaming || renameTrimmed === "" || renameTarget === null || renameTrimmed === renameTarget.storedTitle || renameDuplicate;
-  const closeRename = (0, import_react.useCallback)(() => {
-    if (renaming) return;
-    settleWorkspaceAction();
-    setRenameError(null);
-  }, [renaming, settleWorkspaceAction]);
-  const confirmRename = (0, import_react.useCallback)(() => {
-    if (renameBlocked) return;
-    setRenaming(true);
-    setRenameError(null);
-    renameWorkspace(renameTarget.workspaceId, renameTrimmed).then(() => {
-      setRenaming(false);
-      settleWorkspaceAction();
-    }).catch((reason) => {
-      setRenaming(false);
-      setRenameError(reason instanceof Error ? reason.message : String(reason));
-    });
-  }, [renameBlocked, renameTarget, renameTrimmed, renameWorkspace, settleWorkspaceAction]);
-  const deleteTarget = request.action === "delete" ? request : null;
+function WorkspaceDialogs({ request, workspaces, deleteWorkspace, settleWorkspaceAction, t }) {
   const [deleting, setDeleting] = (0, import_react.useState)(false);
   const [deleteCommittedId, setDeleteCommittedId] = (0, import_react.useState)(null);
   const [deleteError, setDeleteError] = (0, import_react.useState)(null);
@@ -254,111 +236,54 @@ function WorkspaceDialogs({ request, workspaces, renameWorkspace, deleteWorkspac
     setDeleteError(null);
   }, [deleting, settleWorkspaceAction]);
   const confirmDelete = (0, import_react.useCallback)(() => {
-    if (deleting || deleteTarget === null) return;
+    if (deleting) return;
     setDeleting(true);
     setDeleteCommittedId(null);
     setDeleteError(null);
-    deleteWorkspace(deleteTarget.workspaceId).then(() => {
-      setDeleteCommittedId(deleteTarget.workspaceId);
+    deleteWorkspace(request.workspaceId).then(() => {
+      setDeleteCommittedId(request.workspaceId);
     }).catch((reason) => {
       setDeleting(false);
       setDeleteError(reason instanceof Error ? reason.message : String(reason));
     });
-  }, [deleteTarget, deleteWorkspace, deleting]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
-      import_client.Modal,
-      {
-        open: renameTarget !== null,
-        onClose: closeRename,
-        closeLabel: t("close"),
-        title: t("rename.workspace.title"),
-        footer: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "outline", disabled: renaming, onClick: closeRename, children: t("cancel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "primary", disabled: renameBlocked, onClick: confirmRename, children: t("rename") })
-        ] }),
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            "input",
-            {
-              className: WorkspaceBrowser_default.renameInput,
-              value: renameDraft,
-              "aria-label": t("field.workspaceName"),
-              "data-modal-autofocus": true,
-              disabled: renaming,
-              onFocus: (e) => {
-                e.target.select();
-              },
-              onChange: (e) => {
-                setRenameDraft(e.target.value);
-                setRenameError(null);
-              },
-              onCompositionStart: () => {
-                composingRef.current = true;
-              },
-              onCompositionEnd: () => {
-                composingRef.current = false;
-              },
-              onKeyDown: (e) => {
-                if (e.key === "Enter" && !composingRef.current) {
-                  e.preventDefault();
-                  confirmRename();
-                }
-              }
-            }
-          ),
-          renameDuplicate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: t("conflict.named", { name: renameTrimmed }) }),
-          renameError !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: renameError })
-        ]
-      }
-    ),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
-      import_client.Modal,
-      {
-        open: deleteTarget !== null,
-        onClose: closeDelete,
-        closeLabel: t("close"),
-        title: t("delete.workspace"),
-        ...deleteTarget === null ? {} : { description: t("delete.desc", { name: deleteTarget.displayTitle }) },
-        footer: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "outline", disabled: deleting, onClick: closeDelete, children: t("cancel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            import_client.Button,
-            {
-              variant: "outline",
-              className: WorkspaceBrowser_default.deleteAction,
-              disabled: deleting,
-              onClick: confirmDelete,
-              children: t("delete.workspace")
-            }
-          )
-        ] }),
-        children: [
-          deleting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.deleteStatus, role: "status", children: t("delete.pending") }),
-          deleteError !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: deleteError })
-        ]
-      }
-    )
-  ] });
+  }, [request.workspaceId, deleteWorkspace, deleting]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    import_client.Modal,
+    {
+      open: true,
+      onClose: closeDelete,
+      closeLabel: t("close"),
+      tone: "warning",
+      title: t("delete.workspace"),
+      description: t("delete.desc", { name: request.displayTitle }),
+      footer: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { variant: "outline", disabled: deleting, onClick: closeDelete, children: t("cancel") }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          import_client.Button,
+          {
+            variant: "outline",
+            className: WorkspaceBrowser_default.deleteAction,
+            disabled: deleting,
+            onClick: confirmDelete,
+            children: t("delete")
+          }
+        )
+      ] }),
+      children: [
+        deleting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.deleteStatus, role: "status", children: t("delete.pending") }),
+        deleteError !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: WorkspaceBrowser_default.renameError, role: "alert", children: deleteError })
+      ]
+    }
+  );
 }
 
 // src/vendor/workspace/rows/WorkspaceBrowser.tsx
-var import_client4 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+var import_client5 = require("@deepseek-ai/dsh-client-ui-primitives/client");
 
 // src/vendor/dsh-api-workspace-controller/default-workspace.ts
 var DEFAULT_WORKSPACE_DIRECTORY = "default-workspace";
 function workspaceDisplayTitle(title, localizedDefault) {
   return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title;
-}
-
-// src/vendor/dsh-api-session-controller/client/sessions/directories.ts
-function projectedString(values, key) {
-  if (values === void 0) return void 0;
-  const value = Reflect.get(values, key);
-  return typeof value === "string" ? value : void 0;
-}
-function selectSessionDirectory(state, sessionId) {
-  return projectedString(state.projectionsBySession[sessionId]?.values, "workingDirectory") ?? projectedString(state.byId[sessionId]?.projectionValues, "workingDirectory") ?? state.byId[sessionId]?.cwd;
 }
 
 // node_modules/fuzzysort/fuzzysort.js
@@ -1753,7 +1678,7 @@ function strip(value) {
   if (PRINTABLE_ASCII.test(value)) return value;
   return value.normalize("NFKD").replace(DIACRITIC, "").normalize("NFKC").replace(STROKED_CHAR, (char) => STROKED[char]);
 }
-function fold(value) {
+function foldText(value) {
   return strip(value).toLowerCase();
 }
 function prepareKeys(keys, reuse, into) {
@@ -1769,7 +1694,7 @@ function prepareKeys(keys, reuse, into) {
   });
   const substring = (keys.substring ?? []).flatMap((value) => {
     if (value === void 0 || value === "") return [];
-    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? fold(value);
+    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? foldText(value);
     into.substring.set(value, folded);
     return [folded];
   });
@@ -1874,7 +1799,7 @@ var TextSearchIndex = class _TextSearchIndex {
    * score first and build order on ties.
    */
   search(query) {
-    const terms = query.trim().split(/\s+/u).map((term) => ({ stripped: strip(term), folded: fold(term) })).filter((term) => term.folded !== "");
+    const terms = query.trim().split(/\s+/u).map((term) => ({ stripped: strip(term), folded: foldText(term) })).filter((term) => term.folded !== "");
     if (terms.length === 0) return this.#items;
     const ranked = [];
     this.#keys.forEach((itemKeys, index) => {
@@ -2521,6 +2446,13 @@ function assertNever(value, context) {
 }
 
 // src/vendor/dsh-util-workspace-path/index.ts
+function resolveWorkingDirectory(projected, fallback) {
+  return typeof projected === "string" ? projected : fallback;
+}
+function listedWorkingDirectory(list, id) {
+  const row = Object.hasOwn(list.byId, id) ? list.byId[id] : void 0;
+  return resolveWorkingDirectory(row?.projectionValues?.workingDirectory, row?.cwd);
+}
 function isWindowsStylePath(value) {
   return /^[A-Za-z]:[/\\]/.test(value) || value.startsWith("\\\\");
 }
@@ -2695,7 +2627,7 @@ function runningChildCount(list, parentId, statuses) {
 function sessionNode(s, list, statuses, pinned, archived) {
   const status = statuses.get(s.id);
   const pendingInteraction = visiblePendingKind(status?.pendingInteraction?.kind);
-  const root = selectSessionDirectory(list, s.id);
+  const root = listedWorkingDirectory(list, s.id);
   return {
     id: s.id,
     title: sessionTitle(s),
@@ -2774,49 +2706,89 @@ function sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter
   });
   const sessions = orderByRecency(visible, list.byId).map((id) => list.byId[id]);
   const keys = (summary) => ({ fuzzy: [sessionTitle(summary), labelOf(summary)], substring: [summary.id] });
-  return previous === void 0 ? new TextSearchIndex(sessions, keys) : previous.update(sessions, keys);
+  const text = previous === void 0 ? new TextSearchIndex(sessions, keys) : previous.text.update(sessions, keys);
+  return { list, text, labelOf, visible: new Set(visible), archived };
 }
-function deriveSearchResults(list, workspaces, query, archivedSessionIds, archivedFilter, statuses, content, limit, index) {
-  if (query.trim() === "") return { items: [], hasMore: false };
-  const archived = new Set(archivedSessionIds);
-  const current = currentRowSessionId(list);
-  const labelOf = workspaceLabels(workspaces);
+var WORD_CHAR2 = /[\p{L}\p{N}\p{M}_]/u;
+var NO_SESSIONS = /* @__PURE__ */ new Set();
+var PHRASE_GAP = 3;
+function wordAt(text, index) {
+  return index >= 0 && index < text.length && WORD_CHAR2.test(text[index]);
+}
+function wholeWord(key, term) {
+  for (let at = key.indexOf(term); at !== -1; at = key.indexOf(term, at + 1)) {
+    const opens = !wordAt(term, 0) || !wordAt(key, at - 1);
+    const closes = !wordAt(term, term.length - 1) || !wordAt(key, at + term.length);
+    if (opens && closes) return true;
+  }
+  return false;
+}
+function phrase(key, terms) {
+  const [first, ...rest] = terms;
+  for (let at = key.indexOf(first); at !== -1; at = key.indexOf(first, at + 1)) {
+    let end = at + first.length;
+    const joined = rest.every((term) => {
+      for (let gap = 0; gap <= PHRASE_GAP; gap += 1) {
+        if (gap > 0 && wordAt(key, end + gap - 1)) return false;
+        if (key.startsWith(term, end + gap)) {
+          end += gap + term.length;
+          return true;
+        }
+      }
+      return false;
+    });
+    if (joined) return true;
+  }
+  return false;
+}
+function matchSessionMetadata(index, query) {
+  const phrases = [];
+  const words = [];
+  const partial = [];
+  const fuzzy = [];
+  const trimmed = query.trim();
+  if (!trimmed) return void 0;
+  const terms = trimmed.split(/\s+/u).map(foldText).filter((term) => term !== "");
+  for (const summary of index.text.search(trimmed)) {
+    const keys = [sessionTitle(summary), index.labelOf(summary), summary.id].map(foldText);
+    if (terms.length === 0 || !terms.every((term) => keys.some((key) => key.includes(term)))) fuzzy.push(summary);
+    else if (terms.length > 1 && keys.some((key) => phrase(key, terms))) phrases.push(summary);
+    else if (terms.every((term) => keys.some((key) => wholeWord(key, term)))) words.push(summary);
+    else partial.push(summary);
+  }
+  return { index, literal: [...phrases, ...words], partial, fuzzy };
+}
+function deriveSearchResults(local, statuses, content, limit) {
+  if (!local) return { items: [], hasMore: false };
+  const { list, labelOf, archived, visible } = local.index;
+  const ordered = /* @__PURE__ */ new Map();
+  for (const summary of local.literal) {
+    ordered.set(summary.id, summary);
+    if (ordered.size > limit) break;
+  }
   const contentBySession = /* @__PURE__ */ new Map();
   for (const item of content.items) {
-    if (!contentBySession.has(item.sessionId)) contentBySession.set(item.sessionId, item);
+    if (!visible.has(item.sessionId) || contentBySession.has(item.sessionId)) continue;
+    contentBySession.set(item.sessionId, item);
+    if (ordered.size <= limit) ordered.set(item.sessionId, list.byId[item.sessionId]);
   }
-  const orderedLocal = index.search(query);
-  const ordered = [];
-  const included = /* @__PURE__ */ new Set();
-  const include = (summary) => {
-    if (included.has(summary.id)) return;
-    included.add(summary.id);
-    ordered.push(summary);
-  };
-  for (const summary of orderedLocal) include(summary);
-  for (const item of content.items) {
-    const summary = list.byId[item.sessionId];
-    if (summary !== void 0 && !summary.blank && sessionVisible(summary, current, archived, archivedFilter)) include(summary);
+  for (const summary of [...local.partial, ...local.fuzzy]) {
+    if (ordered.size > limit) break;
+    ordered.set(summary.id, summary);
   }
   return {
-    items: ordered.slice(0, limit).map((summary) => {
+    items: [...ordered.values()].slice(0, limit).map((summary) => {
       const match = contentBySession.get(summary.id);
-      const status = statuses.get(summary.id);
-      const pendingInteraction = visiblePendingKind(status?.pendingInteraction?.kind);
+      const node = sessionNode(summary, list, statuses, NO_SESSIONS, archived);
       return {
-        id: summary.id,
-        title: sessionTitle(summary),
+        ...node,
+        // A Session the list has not read a title for yet shows the title the search index holds.
+        title: node.title || (match?.title?.trim() ?? ""),
         workspace: labelOf(summary),
-        running: status?.running ?? summary.running,
-        runningSubagentCount: runningChildCount(list, summary.id, statuses),
-        ...pendingInteraction === void 0 ? {} : { pendingInteraction },
-        completed: status?.completionUnread === true,
-        failed: status?.completionFailed === true,
-        archived: archived.has(summary.id),
-        ...match === void 0 ? {} : { snippet: match.snippet }
+        ...match === void 0 ? {} : { field: match.field, snippet: match.snippet, highlights: match.highlights }
       };
     }),
-    hasMore: content.hasMore || ordered.length > limit
+    hasMore: content.hasMore || ordered.size > limit
   };
 }
 function folderPath(path) {
@@ -2881,6 +2853,7 @@ var Rows_default = {
   searchResultMeta: "Rows_searchResultMeta",
   searchResultWorkspace: "Rows_searchResultWorkspace",
   searchResultSnippet: "Rows_searchResultSnippet",
+  searchHighlight: "Rows_searchHighlight",
   rowActions: "Rows_rowActions",
   title: "Rows_title",
   slot: "Rows_slot",
@@ -3139,54 +3112,6 @@ function SessionHoverContent({ node, cwd, now, renderSlot, t }) {
     ] })
   ] });
 }
-function SearchResultItem({
-  result,
-  currentId,
-  onOpen,
-  onUnarchive,
-  useSessionAccess,
-  t
-}) {
-  const selected = result.id === currentId;
-  const canUnarchive = useSessionAccess(result.id, "workspace/unarchiveSession");
-  const statuses = sessionStatuses(result, t);
-  const primaryStatus = statuses[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
-    "div",
-    {
-      className: clsx_default(Rows_default.searchResultRow, selected && Rows_default.selected, result.archived && Rows_default.archived),
-      role: "treeitem",
-      "aria-selected": selected,
-      "aria-description": result.archived ? t("toast.archivedNotOpenable") : void 0,
-      onClick: () => {
-        onOpen(result.id);
-      },
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.searchResultHeading, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.slot, children: !result.archived && primaryStatus.state !== "idle" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(SessionStatusDots, { statuses }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultTitle, children: result.title || t("session.untitled") }),
-          result.archived && canUnarchive && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.rowActions, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.Tooltip, { label: t("actions.unarchive"), side: "bottom", align: "end", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-            "button",
-            {
-              type: "button",
-              className: Rows_default.iconButton,
-              "aria-label": t("menu.unarchiveSession"),
-              onClick: (e) => {
-                e.stopPropagation();
-                onUnarchive(result.id);
-              },
-              children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_client2.IconUnarchiveOutlineRegular, { size: 14 })
-            }
-          ) }) })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: Rows_default.searchResultMeta, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultWorkspace, children: result.workspace || t("group.ungrouped") }),
-          result.snippet !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: Rows_default.searchResultSnippet, children: result.snippet })
-        ] })
-      ]
-    }
-  );
-}
 function SessionNodeItem({
   node,
   currentId,
@@ -3354,13 +3279,189 @@ function SessionNodeItem({
   );
 }
 
+// src/vendor/workspace/rows/SearchResultItem.tsx
+var import_client3 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+var import_jsx_runtime3 = require("react/jsx-runtime");
+function SearchResultItem({
+  result,
+  query,
+  currentId,
+  onOpen,
+  onUnarchive,
+  useSessionAccess,
+  now,
+  renderSlot,
+  home,
+  t
+}) {
+  const selected = result.id === currentId;
+  const canUnarchive = useSessionAccess(result.id, "workspace/unarchiveSession");
+  const statuses = sessionStatuses(result, t);
+  const primaryStatus = statuses[0];
+  const title = plainTitle(result.title);
+  const workspace = result.workspace || t("group.ungrouped");
+  const excerpt = result.field === "title" ? void 0 : result.snippet;
+  const ownRow = /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+    "div",
+    {
+      className: clsx_default(Rows_default.searchResultRow, selected && Rows_default.selected, result.archived && Rows_default.archived),
+      role: "treeitem",
+      "aria-selected": selected,
+      "aria-description": result.archived ? t("toast.archivedNotOpenable") : void 0,
+      onClick: () => {
+        onOpen(result.id);
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: Rows_default.searchResultHeading, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.slot, children: !result.archived && primaryStatus.state !== "idle" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(SessionStatusDots, { statuses }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.searchResultTitle, children: title === "" ? t("session.untitled") : markedText(title, queryRanges(title, query)) }),
+          result.archived && canUnarchive && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.rowActions, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Tooltip, { label: t("actions.unarchive"), side: "bottom", align: "end", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "button",
+            {
+              type: "button",
+              className: Rows_default.iconButton,
+              "aria-label": t("menu.unarchiveSession"),
+              onClick: (e) => {
+                e.stopPropagation();
+                onUnarchive(result.id);
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.IconUnarchiveOutlineRegular, { size: 14 })
+            }
+          ) }) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.searchResultMeta, children: excerpt === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.searchResultWorkspace, children: markedText(workspace, queryRanges(workspace, query)) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: Rows_default.searchResultSnippet, children: highlightedSnippet(excerpt, result.highlights ?? [], result.field) }) })
+      ]
+    }
+  );
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+    import_client3.HoverCard,
+    {
+      anchor: ownRow,
+      content: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+        SessionHoverContent,
+        {
+          node: result,
+          cwd: result.cwd === void 0 ? void 0 : abbreviateHomePath(result.cwd, home),
+          now,
+          renderSlot,
+          t
+        }
+      ),
+      openDelayMs: 800,
+      grouped: true,
+      copyText: result.title === "" ? void 0 : result.title,
+      copyLabel: t("copy"),
+      copiedLabel: t("hover.copied")
+    }
+  );
+}
+var SNIPPET_LEAD_CHARS = 16;
+var NON_WORD = /^[^\p{L}\p{N}\p{M}_]*$/u;
+function leadingMatch(text, ranges) {
+  let best = { start: ranges[0]?.start ?? 0, length: 0 };
+  let run = best;
+  let previousEnd = -Infinity;
+  for (const { start, end } of ranges) {
+    const joins = start - previousEnd <= PHRASE_GAP && NON_WORD.test(text.slice(previousEnd, start));
+    run = joins ? { start: run.start, length: run.length + end - start } : { start, length: end - start };
+    if (run.length > best.length) best = run;
+    previousEnd = end;
+  }
+  return best.start;
+}
+function plainTitle(title) {
+  return title.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+)/u, "").trim();
+}
+function queryRanges(text, query) {
+  const lower = text.toLowerCase();
+  if (lower.length !== text.length) return [];
+  const found = [];
+  for (const term of query.replaceAll('"', " ").toLowerCase().split(/\s+/u)) {
+    if (term === "") continue;
+    for (let at = lower.indexOf(term); at !== -1; at = lower.indexOf(term, at + 1)) found.push({ start: at, end: at + term.length });
+  }
+  found.sort((left, right) => left.start - right.start || right.end - left.end);
+  const merged = [];
+  for (const range of found) {
+    const last = merged.at(-1);
+    if (last !== void 0 && range.start <= last.end) last.end = Math.max(last.end, range.end);
+    else merged.push({ ...range });
+  }
+  return merged;
+}
+function markedText(text, ranges) {
+  const parts = [];
+  let cursor = 0;
+  for (const { start, end } of ranges) {
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)("mark", { className: Rows_default.searchHighlight, children: text.slice(start, end) }, start));
+    cursor = end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+var JSON_ESCAPES = { '"': '"', "\\": "\\", "/": "/" };
+function displayedUnit(source) {
+  if (source.startsWith("\\u")) return String.fromCharCode(Number.parseInt(source.slice(2), 16));
+  const escaped = source.length === 2 && source.startsWith("\\") ? JSON_ESCAPES[source[1]] : void 0;
+  return escaped ?? " ";
+}
+function readable(text, field) {
+  const units = field === "tool-call" ? /(?:\s|\\[nrt])+|\\(?:u[0-9a-fA-F]{4}|["\\/])/gu : /\s+/gu;
+  let shown = "";
+  const from = [];
+  const to = [];
+  let cursor = 0;
+  const copy = (until) => {
+    for (; cursor < until; cursor += 1) {
+      from.push(shown.length);
+      to.push(shown.length);
+      shown += text[cursor];
+    }
+  };
+  for (const unit of text.matchAll(units)) {
+    copy(unit.index);
+    const source = unit[0];
+    const start = shown.length;
+    shown += displayedUnit(source);
+    from.push(start);
+    to.push(start);
+    for (let index = 1; index < source.length; index += 1) {
+      from.push(start);
+      to.push(shown.length);
+    }
+    cursor = unit.index + source.length;
+  }
+  copy(text.length);
+  from.push(shown.length);
+  to.push(shown.length);
+  return { text: shown, from, to };
+}
+function highlightedSnippet(snippet, highlights, field) {
+  const shown = readable(snippet, field);
+  const ranges = highlights.flatMap(({ start, end }) => end <= start || end > snippet.length ? [] : [{ start: shown.from[start], end: shown.to[end] }]);
+  const first = leadingMatch(shown.text, ranges);
+  let cursor = first > SNIPPET_LEAD_CHARS ? first - SNIPPET_LEAD_CHARS : 0;
+  const unit = shown.text.charCodeAt(cursor);
+  if (cursor > 0 && unit >= 56320 && unit <= 57343) cursor -= 1;
+  const parts = cursor === 0 ? [] : ["\u2026"];
+  for (const { start, end } of ranges) {
+    if (start < cursor || end <= start) continue;
+    if (start > cursor) parts.push(shown.text.slice(cursor, start));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)("mark", { className: Rows_default.searchHighlight, children: shown.text.slice(start, end) }, start));
+    cursor = end;
+  }
+  if (cursor < shown.text.length) parts.push(shown.text.slice(cursor));
+  return parts;
+}
+
 // src/vendor/workspace/stores.ts
 var import_dsh_client_store = require("@deepseek-ai/dsh-client-store");
 var FLAT_SESSION_ORDER_KEY = "__flat_session_order__";
 
 // src/vendor/workspace/WorkspacePicker.tsx
 var import_react3 = require("react");
-var import_client3 = require("@deepseek-ai/dsh-client-ui-primitives/client");
+var import_client4 = require("@deepseek-ai/dsh-client-ui-primitives/client");
 
 // src/vendor/workspace/path-suffix.ts
 function distinguishingPathSuffixes(workspaces) {
@@ -3388,7 +3489,7 @@ var WorkspacePicker_default = {
 };
 
 // src/vendor/workspace/WorkspacePicker.tsx
-var import_jsx_runtime3 = require("react/jsx-runtime");
+var import_jsx_runtime4 = require("react/jsx-runtime");
 var ADD_WORKSPACE = "::add-workspace";
 var VISIBLE_WORKSPACE_ROWS = 6;
 function WorkspacePickFlow({
@@ -3404,7 +3505,8 @@ function WorkspacePickFlow({
   addOnly = false,
   onBusyChange,
   side = "bottom",
-  selectedId
+  selectedId,
+  ref
 }) {
   const absentAnchor = (0, import_react3.useRef)(null);
   const workspaceSnapshot = useWorkspaces((state) => state);
@@ -3414,17 +3516,19 @@ function WorkspacePickFlow({
   if ((!open || !showSearch) && query !== "") setQuery("");
   const [errorOpen, setErrorOpen] = (0, import_react3.useState)(false);
   const [modalError, setModalError] = (0, import_react3.useState)(null);
+  const [errorRetryable, setErrorRetryable] = (0, import_react3.useState)(true);
   const [flowOpen, setFlowOpen] = (0, import_react3.useState)(false);
   const [pickingFolder, setPickingFolder] = (0, import_react3.useState)(false);
   const flowBusy = flowOpen || pickingFolder;
   (0, import_react3.useEffect)(() => {
     onBusyChange?.(flowBusy);
   }, [flowBusy, onBusyChange]);
+  const adopting = (0, import_react3.useRef)(false);
   const flowAvailable = useDirectoryFlow((occupied) => occupied);
   (0, import_react3.useEffect)(() => {
     if (flowOpen && !flowAvailable) setFlowOpen(false);
   }, [flowOpen, flowAvailable]);
-  const addEntries = flowAvailable ? [{ id: ADD_WORKSPACE, label: t("menu.addWorkspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.IconPlusOutlineRegular, { size: 16 }), disabled: flowBusy }] : [];
+  const addEntries = flowAvailable ? [{ id: ADD_WORKSPACE, label: t("menu.addWorkspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconPlusOutlineRegular, { size: 16 }), disabled: flowBusy }] : [];
   const pinAdd = !addOnly && workspaces.length > 0;
   const defaultWorkspaceName = t("workspace.defaultName");
   const listed = (0, import_react3.useMemo)(() => {
@@ -3443,12 +3547,12 @@ function WorkspacePickFlow({
     id,
     // The title gives way first, so the suffix that tells the rows apart
     // stays visible; the native tooltip carries the full path.
-    label: suffix === void 0 ? title : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: WorkspacePicker_default.disambiguated, title: path, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: WorkspacePicker_default.title, children: title }),
+    label: suffix === void 0 ? title : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: WorkspacePicker_default.disambiguated, title: path, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspacePicker_default.title, children: title }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: WorkspacePicker_default.pathSuffix, children: suffix })
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspacePicker_default.pathSuffix, children: suffix })
     ] }),
-    icon: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.IconFolderCloseRegular, { size: 16 }),
+    icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconFolderCloseRegular, { size: 16 }),
     disabled: flowBusy
   })) : addEntries;
   const menuIsEmpty = !pinAdd && addEntries.length === 0;
@@ -3456,14 +3560,27 @@ function WorkspacePickFlow({
     setErrorOpen(false);
     setModalError(null);
   }, []);
-  const adoptDirectory = (path) => createWorkspace({ path }).then((workspace) => {
-    setFlowOpen(false);
-    onPick(workspace.workspaceId);
-  }).catch((reason) => {
-    setModalError(reason instanceof Error ? reason.message : String(reason));
-    setFlowOpen(false);
-    setErrorOpen(true);
-  });
+  const adoptDirectory = (path, pickedInFlow) => {
+    adopting.current = true;
+    setPickingFolder(true);
+    return createWorkspace({ path }).then((workspace) => {
+      setFlowOpen(false);
+      onPick(workspace.workspaceId);
+      return true;
+    }).catch((reason) => {
+      setModalError(reason instanceof Error ? reason.message : String(reason));
+      setErrorRetryable(pickedInFlow);
+      setFlowOpen(false);
+      setErrorOpen(true);
+      return false;
+    }).finally(() => {
+      adopting.current = false;
+      setPickingFolder(false);
+    });
+  };
+  (0, import_react3.useImperativeHandle)(ref, () => ({
+    adopt: (path) => flowOpen || adopting.current ? Promise.resolve(false) : adoptDirectory(path, false)
+  }));
   const openDirectoryFlow = (0, import_react3.useCallback)(() => {
     onClose();
     setErrorOpen(false);
@@ -3479,10 +3596,7 @@ function WorkspacePickFlow({
     open: flowOpen,
     busy: pickingFolder,
     onPicked: (path) => {
-      setPickingFolder(true);
-      void adoptDirectory(path).finally(() => {
-        setPickingFolder(false);
-      });
+      void adoptDirectory(path, true);
     },
     onCancel: () => {
       setFlowOpen(false);
@@ -3490,6 +3604,7 @@ function WorkspacePickFlow({
     onError: (message) => {
       setFlowOpen(false);
       setModalError(message);
+      setErrorRetryable(true);
       setErrorOpen(true);
     }
   };
@@ -3500,9 +3615,9 @@ function WorkspacePickFlow({
     }
     onPick(id);
   }, [onPick, openDirectoryFlow]);
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-      import_client3.Menu,
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      import_client4.Menu,
       {
         open: open && !addIsTheOnlyEntry && !menuIsEmpty,
         anchor: null,
@@ -3524,29 +3639,28 @@ function WorkspacePickFlow({
         anchorRef: anchorRef ?? absentAnchor
       }
     ),
-    open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === "pending" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: WorkspacePicker_default.menuStatus, role: "status", children: t("picker.loading") }),
+    open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === "pending" && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspacePicker_default.menuStatus, role: "status", children: t("picker.loading") }),
     renderDirectoryFlow(flowOwner),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-      import_client3.Modal,
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      import_client4.Modal,
       {
         open: errorOpen,
         onClose: closeModal,
         closeLabel: t("close"),
         title: t("folderError.title"),
-        footer: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { variant: "outline", className: WorkspacePicker_default.modalAction, onClick: closeModal, children: t("cancel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { variant: "primary", className: WorkspacePicker_default.modalAction, disabled: !flowAvailable, onClick: openDirectoryFlow, children: t("folderError.retry") })
+        footer: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Button, { variant: "outline", className: WorkspacePicker_default.modalAction, onClick: closeModal, children: t("cancel") }),
+          errorRetryable && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Button, { variant: "primary", className: WorkspacePicker_default.modalAction, disabled: !flowAvailable, onClick: openDirectoryFlow, children: t("folderError.retry") })
         ] }),
-        children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: WorkspacePicker_default.modalError, role: "alert", children: modalError })
+        children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspacePicker_default.modalError, role: "alert", children: modalError })
       }
     )
   ] });
 }
 
 // src/vendor/workspace/rows/WorkspaceBrowser.tsx
-var import_jsx_runtime4 = require("react/jsx-runtime");
-var EXPAND_SLIDE_MS = 300;
-var SEARCH_DEBOUNCE_MS = 250;
+var import_jsx_runtime5 = require("react/jsx-runtime");
+var SEARCH_DEBOUNCE_MS = 150;
 var SEARCH_QUERY_MAX_CODE_UNITS = 500;
 var SESSION_WATERMARK_BASE = 5;
 var SESSION_WATERMARK_AUTO_MAX = 50;
@@ -3617,26 +3731,26 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
     else if (id === "only-archived") onArchivedFilterPick("only");
     setOpen(false);
   }, [onArchivedFilterPick, onGroupPick, onOrderPick]);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-    import_client4.Menu,
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    import_client5.Menu,
     {
       open,
       onClose: closeOptions,
       items: [
         { type: "label", id: "group-by", text: t("groupBy.label") },
-        { id: "workspace", label: t("groupBy.workspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconFolderCloseRegular, {}) },
-        { id: "workspace-tree", label: t("groupBy.workspaceTree"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconWorkspaceTreeOutlineRegular, {}) },
-        { id: "flat", label: t("groupBy.flat"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconFlatListOutlineRegular, {}) },
+        { id: "workspace", label: t("groupBy.workspace"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconFolderCloseRegular, {}) },
+        { id: "workspace-tree", label: t("groupBy.workspaceTree"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconWorkspaceTreeOutlineRegular, {}) },
+        { id: "flat", label: t("groupBy.flat"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconFlatListOutlineRegular, {}) },
         { type: "separator", id: "order-by-separator" },
         { type: "label", id: "order-by", text: t("orderBy.label") },
-        { id: "manual", label: t("orderBy.manual"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconChevronsUpDownOutlineRegular, {}) },
-        { id: "updated", label: t("orderBy.updated"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconClockOutlineRegular, {}) },
-        { id: "work", label: recentWorkLabel, icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconClockOutlineRegular, {}) },
+        { id: "manual", label: t("orderBy.manual"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconChevronsUpDownOutlineRegular, {}) },
+        { id: "updated", label: t("orderBy.updated"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconClockOutlineRegular, {}) },
+        { id: "work", label: recentWorkLabel, icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconClockOutlineRegular, {}) },
         { type: "separator", id: "archived-filter-separator" },
         { type: "label", id: "filter-by", text: t("filterBy.label") },
-        { id: "hide-archived", label: t("viewOptions.hideArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveOffOutlineRegular, {}) },
-        { id: "show-archived", label: t("viewOptions.showArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconQueueOutlineRegular, {}) },
-        { id: "only-archived", label: t("viewOptions.onlyArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveCheckOutlineRegular, {}) }
+        { id: "hide-archived", label: t("viewOptions.hideArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconArchiveOffOutlineRegular, {}) },
+        { id: "show-archived", label: t("viewOptions.showArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconQueueOutlineRegular, {}) },
+        { id: "only-archived", label: t("viewOptions.onlyArchived"), icon: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconArchiveCheckOutlineRegular, {}) }
       ],
       selectedIds: [
         groupBy,
@@ -3648,7 +3762,7 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
       dense: true,
       listClassName: WorkspaceBrowser_default.viewOptionsMenu,
       portal: true,
-      anchor: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("viewOptions.label"), side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      anchor: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.Tooltip, { label: t("viewOptions.label"), side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
         "button",
         {
           type: "button",
@@ -3657,7 +3771,7 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
           onClick: () => {
             setOpen((v) => !v);
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSlidersTwoOutlineRegular, {})
+          children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconSlidersTwoOutlineRegular, {})
         }
       ) })
     }
@@ -3684,10 +3798,10 @@ function workspaceGroupHalf(e) {
 }
 function EmptySessions({ rowState, onLeaveArchivedOnly, t }) {
   const archivedOnly = rowState.archivedFilter === "only";
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.emptyState, "data-row-key": "empty", children: [
-    archivedOnly ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconArchiveOutlineRegular, { size: 24 }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconQueueOutlineRegular, { size: 24 }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { children: archivedOnly ? t("empty.noneArchived") : t("empty.none") }),
-    archivedOnly && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: WorkspaceBrowser_default.emptyAction, onClick: onLeaveArchivedOnly, children: t("empty.viewOthers") })
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: WorkspaceBrowser_default.emptyState, "data-row-key": "empty", children: [
+    archivedOnly ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconArchiveOutlineRegular, { size: 24 }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconQueueOutlineRegular, { size: 24 }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { children: archivedOnly ? t("empty.noneArchived") : t("empty.none") }),
+    archivedOnly && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: WorkspaceBrowser_default.emptyAction, onClick: onLeaveArchivedOnly, children: t("empty.viewOthers") })
   ] });
 }
 function withinGroupOf(parents, key, root) {
@@ -3705,7 +3819,7 @@ function GroupProjectRow({ group, parents, dropWatermarks, setGroupExpanded, sta
     setGroupExpanded(group.key, true);
     startSession(workspaceId);
   }, [group.key, setGroupExpanded, startSession]);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(ProjectRowItem, { ...rest, group, onToggle: toggle, onCreate: create });
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(ProjectRowItem, { ...rest, group, onToggle: toggle, onCreate: create });
 }
 function SessionTree({
   list,
@@ -3900,7 +4014,7 @@ function SessionTree({
       // Group section: header, descendant Workspaces, and own Session rows. The
       // inter-group breathing room is the section's own margin
       // (WorkspaceBrowser.module.css).
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
         "div",
         {
           style: { "--dsh-workspace-indent": `${depth * 12}px` },
@@ -3933,7 +4047,7 @@ function SessionTree({
             }
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               GroupProjectRow,
               {
                 newShortcut: shortcuts.find((row) => row.id === "session.new"),
@@ -3952,7 +4066,7 @@ function SessionTree({
                 drag: workspaceDragProps
               }
             ),
-            childRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { role: "group", children: childRows }),
+            childRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { role: "group", children: childRows }),
             sessions.map((node) => {
               const sameGroupDrag = drag !== null && drag.accountKey === group.key;
               const compatibleTarget = sameGroupDrag && drag.pinned === node.pinned;
@@ -3980,7 +4094,7 @@ function SessionTree({
                   sessionDropCommitted.current = false;
                 }
               };
-              return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+              return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                 SessionNodeItem,
                 {
                   node,
@@ -4001,7 +4115,7 @@ function SessionTree({
                 node.id
               );
             }),
-            collapsed.hiddenCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            collapsed.hiddenCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "button",
               {
                 type: "button",
@@ -4029,10 +4143,10 @@ function SessionTree({
     );
   };
   const groupRows = rootGroups.map((group) => renderGroup(group, 0));
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_client4.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: [
-    workspaceDropAtListStart && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.listTopDropIndicator, "aria-hidden": "true" }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
-      import_client4.AnimatedRows,
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_client5.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: [
+    workspaceDropAtListStart && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: WorkspaceBrowser_default.listTopDropIndicator, "aria-hidden": "true" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+      import_client5.AnimatedRows,
       {
         className: clsx_default(WorkspaceBrowser_default.list, workspaceDropAtListStart && WorkspaceBrowser_default.listTopDropActive),
         role: "tree",
@@ -4041,7 +4155,7 @@ function SessionTree({
         ready: list.phase === "ready" && workspaceReady && !nativeDragActive,
         resetKey: JSON.stringify([animationResetKey, watermarkMotionKey]),
         children: [
-          groups.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
+          groups.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
           groupRows
         ]
       }
@@ -4092,8 +4206,8 @@ function FlatList({
     if (nextOrder !== void 0) setSessionOrder(FLAT_SESSION_ORDER_KEY, nextOrder);
   };
   const now = Date.now();
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
-    import_client4.AnimatedRows,
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.HoverCardGroup, { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    import_client5.AnimatedRows,
     {
       className: clsx_default(WorkspaceBrowser_default.list, WorkspaceBrowser_default.flatList),
       role: "tree",
@@ -4102,11 +4216,11 @@ function FlatList({
       ready: list.phase === "ready" && workspaceReady && drag === null,
       resetKey: animationResetKey,
       children: [
-        rows.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
+        rows.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }),
         rows.map((node) => {
           const active = drag !== null && drag.pinned === node.pinned;
           const normalizeHalf = (half) => node.blank ? "after" : half;
-          return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             SessionNodeItem,
             {
               node,
@@ -4152,6 +4266,7 @@ function FlatList({
     }
   ) });
 }
+var ARCHIVED_SEARCH = { default: "exclude", show: "include", only: "only" };
 function SearchResults({
   useSessions,
   useSessionStatus,
@@ -4163,14 +4278,17 @@ function SearchResults({
   query,
   remote,
   resultLimit,
+  showMore,
   usePanelInfo,
   useSessionAccess,
+  renderSlot,
+  home,
   t
 }) {
   const panelActive = usePanelInfo((info) => info.activePanelId !== null);
   const list = useSessions((s) => s);
   const statuses = useSessionStatus((s) => s);
-  const currentRemote = remote.query === query ? remote : { query, status: "loading", items: [], hasMore: false };
+  const currentRemote = remote.query === query ? remote : { query, status: "loading", items: [], hasMore: false, complete: true };
   const [built, setBuilt] = (0, import_react4.useState)(() => ({
     list,
     workspaces,
@@ -4183,50 +4301,65 @@ function SearchResults({
     index = sessionSearchIndex(list, workspaces, archivedSessionIds, archivedFilter, built.index);
     setBuilt({ list, workspaces, archivedSessionIds, archivedFilter, index });
   }
+  const local = (0, import_react4.useMemo)(() => matchSessionMetadata(index, query), [index, query]);
   const results = (0, import_react4.useMemo)(
-    () => deriveSearchResults(
-      list,
-      workspaces,
-      query,
-      archivedSessionIds,
-      archivedFilter,
-      statuses,
-      currentRemote,
-      resultLimit,
-      index
-    ),
-    [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit, index]
+    () => deriveSearchResults(local, statuses, currentRemote, resultLimit),
+    [local, statuses, currentRemote, resultLimit]
   );
-  const pending = currentRemote.status === "loading";
+  const now = Date.now();
+  const loading = currentRemote.status === "loading";
+  const indexing = !currentRemote.complete && (currentRemote.progress?.state ?? "indexing") === "indexing";
+  const skeleton = (loading || indexing || results.hasMore) && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: WorkspaceBrowser_default.skeletonRow, "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: WorkspaceBrowser_default.skeletonDot }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: WorkspaceBrowser_default.skeletonBars, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: WorkspaceBrowser_default.skeletonBar }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.skeletonBar, WorkspaceBrowser_default.skeletonBarWide) })
+    ] })
+  ] });
   const currentId = panelActive ? void 0 : currentRowSessionId(list);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.list, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.searchTree, role: "tree", "aria-label": t("search.results.aria"), children: results.items.map((result) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+  const more = (0, import_react4.useRef)(null);
+  const moreShown = !loading && results.hasMore;
+  (0, import_react4.useEffect)(() => {
+    if (!moreShown) return;
+    const area = more.current?.closest("[data-sidebar-list-area]");
+    if (area == null) return;
+    const reachBottom = () => {
+      if (area.ownerDocument.activeElement === more.current) return;
+      if (area.scrollTop > 0 && Math.ceil(area.scrollTop + area.clientHeight) >= area.scrollHeight) showMore();
+    };
+    area.addEventListener("scroll", reachBottom, { passive: true });
+    return () => {
+      area.removeEventListener("scroll", reachBottom);
+    };
+  }, [moreShown, showMore]);
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.treeBody, WorkspaceBrowser_default.wide), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: WorkspaceBrowser_default.list, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: WorkspaceBrowser_default.searchTree, role: "tree", "aria-label": t("search.results.aria"), children: results.items.map((result) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       SearchResultItem,
       {
         result,
+        query,
         currentId,
         onOpen: open,
         onUnarchive,
         useSessionAccess,
+        now,
+        renderSlot,
+        home,
         t
       },
       result.id
     )) }),
-    pending && /* Two skeleton rows on an empty list, one when local matches already
-       show and only the content hits are outstanding. */
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { role: "status", "aria-label": t("search.pending"), children: (results.items.length === 0 ? [0, 1] : [0]).map((i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: WorkspaceBrowser_default.skeletonRow, "aria-hidden": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.skeletonDot }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: WorkspaceBrowser_default.skeletonBars, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: WorkspaceBrowser_default.skeletonBar }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.skeletonBar, WorkspaceBrowser_default.skeletonBarWide) })
-      ] })
-    ] }, i)) }),
-    !pending && results.items.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.empty, children: t("search.noMatches") }),
-    results.hasMore && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.searchStatus, children: t("search.hasMore", { n: resultLimit }) })
+    moreShown ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { ref: more, type: "button", className: WorkspaceBrowser_default.searchMore, "aria-label": t("search.more"), onClick: showMore, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: WorkspaceBrowser_default.skeletonPulse, children: skeleton }) }) : skeleton && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { role: "status", className: clsx_default(WorkspaceBrowser_default.searchTail, WorkspaceBrowser_default.skeletonPulse), "aria-label": t("search.pending"), children: [
+      skeleton,
+      results.items.length === 0 && skeleton
+    ] }),
+    !skeleton && results.items.length === 0 && currentRemote.status === "unavailable" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: WorkspaceBrowser_default.empty, children: t("search.metadataOnly") }),
+    !skeleton && results.items.length === 0 && (currentRemote.status === "ready" || currentRemote.status === "error") && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: WorkspaceBrowser_default.empty, children: t("search.noMatches") })
   ] }) });
 }
 function WorkspaceBrowser({
   wide,
+  collapsed,
   usePanelInfo,
   expandSidebar,
   useSectionScroller,
@@ -4241,7 +4374,6 @@ function WorkspaceBrowser({
   open,
   requestSessionRename,
   notifyArchivedNotOpenable,
-  renameWorkspace,
   useWorkspaceActionRequest,
   settleWorkspaceAction,
   deleteWorkspace,
@@ -4251,7 +4383,10 @@ function WorkspaceBrowser({
   searchSessions,
   searchResultLimit,
   useDirectoryFlow,
+  useHeaderActionCount,
   useHostInfo,
+  useSearchRetryMs,
+  useSearchRetryMaxMs,
   useShortcuts,
   useWorkspaceShortcuts,
   requestSearch,
@@ -4268,6 +4403,8 @@ function WorkspaceBrowser({
   recentWorkLabel
 }) {
   const home = useHostInfo((info) => info.home);
+  const searchRetryMs = useSearchRetryMs((ms) => ms);
+  const searchRetryMaxMs = useSearchRetryMaxMs((ms) => ms);
   const shortcuts = useShortcuts((rows) => rows);
   const searchShortcut = shortcuts.find((row) => row.id === "session.search");
   const addShortcut = shortcuts.find((row) => row.id === "workspace.add");
@@ -4287,6 +4424,8 @@ function WorkspaceBrowser({
   const archivedSessionIds = useWorkspaces((state) => state.archivedSessionIds);
   const pinnedSessionIds = useWorkspaces((state) => state.pinnedSessionIds);
   const directoryFlowAvailable = useDirectoryFlow((occupied) => occupied);
+  const headerActionCount = useHeaderActionCount((count) => count);
+  const headerActions = wide ? headerActionCount : 0;
   const groupBy = useStore((s) => s.groupBy);
   const officialOrder = useStore((s) => s.orderBy);
   const orderBy = workOrderEnabled ? "work" : officialOrder;
@@ -4400,14 +4539,12 @@ function WorkspaceBrowser({
   const [query, setQuery] = (0, import_react4.useState)("");
   const [searchExpanded, setSearchExpanded] = (0, import_react4.useState)(false);
   const [searchSpacingMotionEnabled, setSearchSpacingMotionEnabled] = (0, import_react4.useState)(false);
-  const [searchOnExpand, setSearchOnExpand] = (0, import_react4.useState)(false);
   const [lastSearchRequest, setLastSearchRequest] = (0, import_react4.useState)(0);
   if (lastSearchRequest !== shortcutState.searchRequest) {
     setLastSearchRequest(shortcutState.searchRequest);
     if (shortcutState.searchRequest !== 0) {
       setSearchExpanded(true);
       setSearchSpacingMotionEnabled(wide);
-      if (!wide) setSearchOnExpand(true);
     }
   }
   if (!wide && searchSpacingMotionEnabled) setSearchSpacingMotionEnabled(false);
@@ -4421,7 +4558,8 @@ function WorkspaceBrowser({
     query: "",
     status: "idle",
     items: [],
-    hasMore: false
+    hasMore: false,
+    complete: true
   });
   const searchRoot = (0, import_react4.useRef)(null);
   const searchInput = (0, import_react4.useRef)(null);
@@ -4431,6 +4569,8 @@ function WorkspaceBrowser({
   }, []);
   const wsPickerOpen = shortcutState.addRequested;
   const wsPlusRef = (0, import_react4.useRef)(null);
+  const pickFlow = (0, import_react4.useRef)(null);
+  const addWorkspace = (0, import_react4.useCallback)(async (path) => await pickFlow.current?.adopt(path) ?? false, []);
   const workspaceActionRequest = useWorkspaceActionRequest((value) => value);
   const openSearchResult = (0, import_react4.useCallback)((sessionId) => {
     if (archivedSessionIds.includes(sessionId)) {
@@ -4448,78 +4588,132 @@ function WorkspaceBrowser({
   (0, import_react4.useEffect)(() => {
     if (normalizedQuery !== "") setRevealSessionId(void 0);
   }, [normalizedQuery]);
+  const searchFocusPending = (0, import_react4.useRef)(false);
   (0, import_react4.useEffect)(() => {
-    if (wide && searchOnExpand) {
-      const timer = window.setTimeout(() => {
-        focusSearch();
-        setSearchOnExpand(false);
-      }, EXPAND_SLIDE_MS);
-      return () => {
-        window.clearTimeout(timer);
-      };
-    }
-  }, [wide, searchOnExpand, focusSearch]);
+    searchFocusPending.current = searchExpanded;
+  }, [searchExpanded]);
   (0, import_react4.useEffect)(() => {
     if (shortcutState.searchRequest === 0) return;
     closeAddWorkspace();
     if (!wide || searchInput.current?.closest("[inert]")) {
-      setSearchOnExpand(true);
+      searchFocusPending.current = true;
       expandSidebar();
     } else focusSearch();
   }, [shortcutState.searchRequest, focusSearch]);
   (0, import_react4.useEffect)(() => {
-    if (!wide || !searchExpanded || searchOnExpand) return;
+    if (!wide || collapsed || !searchExpanded || !searchFocusPending.current) return;
+    searchFocusPending.current = false;
     focusSearch();
-  }, [wide, searchExpanded, searchOnExpand, focusSearch]);
+  }, [wide, collapsed, searchExpanded, focusSearch]);
   (0, import_react4.useEffect)(() => {
-    if (!wide || !searchExpanded || searchOnExpand) return;
+    if (!wide || !searchExpanded) return;
     const onClick = (event) => {
       if (searchRoot.current?.contains(event.target) === true) return;
       searchInput.current?.blur();
       if (normalizedQuery !== "") return;
       changeSearchExpanded(false);
     };
-    document.addEventListener("click", onClick);
+    document.addEventListener("click", onClick, true);
     return () => {
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("click", onClick, true);
     };
-  }, [normalizedQuery, wide, searchExpanded, searchOnExpand]);
+  }, [normalizedQuery, wide, searchExpanded, changeSearchExpanded]);
+  const archivedSearch = ARCHIVED_SEARCH[archivedFilter];
+  const searchedArchive = archivedSearch === "include" ? void 0 : archivedSessionIds;
+  const scope = (0, import_react4.useMemo)(
+    () => ({ normalizedQuery, archivedSearch, searchedArchive, collapsed }),
+    [normalizedQuery, archivedSearch, searchedArchive, collapsed]
+  );
+  const [page, setPage] = (0, import_react4.useState)({ scope, limit: searchResultLimit });
+  if (page.scope !== scope) setPage({ scope, limit: searchResultLimit });
+  const { before } = page;
+  const showMore = (0, import_react4.useCallback)(() => {
+    const fetch = remoteSearch.hasMore && remoteSearch.items.length <= page.limit;
+    setPage({ scope, limit: page.limit + searchResultLimit, before: fetch ? remoteSearch.items : before });
+  }, [scope, page.limit, searchResultLimit, before, remoteSearch]);
   (0, import_react4.useEffect)(() => {
-    if (normalizedQuery === "") {
-      setRemoteSearch({ query: "", status: "idle", items: [], hasMore: false });
+    if (collapsed || normalizedQuery === "") {
+      setRemoteSearch({ query: "", status: "idle", items: [], hasMore: false, complete: true });
       return;
     }
     const controller = new AbortController();
-    setRemoteSearch({
-      query: normalizedQuery,
-      status: "loading",
-      items: [],
-      hasMore: false
-    });
-    const timer = window.setTimeout(() => {
-      searchSessions(normalizedQuery, controller.signal).then((result) => {
-        if (controller.signal.aborted) return;
-        setRemoteSearch({
-          query: normalizedQuery,
-          status: "ready",
-          items: result.items,
-          hasMore: result.hasMore
+    const base = { query: normalizedQuery };
+    const expanded = before !== void 0;
+    setRemoteSearch((previous) => expanded ? { ...previous, status: "loading" } : { ...base, status: "loading", items: [], hasMore: false, complete: true });
+    const seen2 = before?.map((item) => item.sessionId);
+    let windowItems = [];
+    const run = async (refresh) => {
+      const fresh = /* @__PURE__ */ new Map();
+      const frames = searchSessions({
+        ...base,
+        archived: archivedSearch,
+        ...seen2 ? { expanded: true, seen: seen2 } : {},
+        ...refresh || expanded ? { continuation: true } : {}
+      }, controller.signal);
+      for await (const frame of frames) {
+        if (controller.signal.aborted) return true;
+        if (frame.type === "matches") {
+          for (const item of frame.items) fresh.set(item.sessionId, item);
+          if (!refresh && !expanded) {
+            setRemoteSearch({ ...base, status: "loading", items: [...fresh.values()], hasMore: false, complete: true });
+          }
+        } else {
+          const retained = [];
+          for (const item of windowItems) {
+            const updated = fresh.get(item.sessionId);
+            if (updated) {
+              retained.push(updated);
+              fresh.delete(item.sessionId);
+            }
+          }
+          windowItems = [...retained, ...fresh.values()];
+          setRemoteSearch({
+            ...base,
+            status: frame.available ? "ready" : "unavailable",
+            items: [...before ?? [], ...windowItems],
+            complete: frame.complete,
+            progress: frame.progress,
+            hasMore: frame.hasMore && windowItems.length > 0
+          });
+          return frame.complete || frame.progress !== void 0 && frame.progress.state !== "indexing";
+        }
+      }
+      return true;
+    };
+    let timer = 0;
+    const retry = searchRetryMs === void 0 || searchRetryMaxMs === void 0 ? void 0 : { delay: Math.min(searchRetryMs, searchRetryMaxMs), max: searchRetryMaxMs };
+    const schedule = (refresh, delay) => {
+      timer = window.setTimeout(() => {
+        run(refresh).then((complete) => {
+          if (complete || controller.signal.aborted || retry === void 0) return;
+          schedule(true, retry.delay);
+          retry.delay = Math.min(retry.delay * 2, retry.max);
+        }, () => {
+          if (controller.signal.aborted) return;
+          setRemoteSearch((previous) => ({
+            ...previous,
+            status: "error",
+            complete: true,
+            hasMore: false
+          }));
         });
-      }).catch(() => {
-        if (controller.signal.aborted) return;
-        setRemoteSearch({
-          query: normalizedQuery,
-          status: "error",
-          items: [],
-          hasMore: false
-        });
-      });
-    }, SEARCH_DEBOUNCE_MS);
+      }, delay);
+    };
+    schedule(false, expanded ? 0 : SEARCH_DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [normalizedQuery, searchSessions]);
+  }, [
+    collapsed,
+    normalizedQuery,
+    archivedSearch,
+    searchedArchive,
+    before,
+    searchSessions,
+    searchRetryMs,
+    searchRetryMaxMs
+  ]);
   const onSessionUnarchive = (0, import_react4.useCallback)((sessionId) => {
     unarchiveSession(sessionId).catch((reason) => {
       console.warn("session unarchive rejected:", reason);
@@ -4557,10 +4751,10 @@ function WorkspaceBrowser({
   const closePicker = (0, import_react4.useCallback)(() => {
     closeAddWorkspace();
   }, [closeAddWorkspace]);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.root, !wide && WorkspaceBrowser_default.rail), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.sectionHeader, wide && searchSpacingMotionEnabled && WorkspaceBrowser_default.searchSpacingMotion), "data-sidebar-workspace-header": "", children: [
-      wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.sectionLabel, WorkspaceBrowser_default.wide, searchExpanded && WorkspaceBrowser_default.sectionLabelHidden), children: groupBy === "flat" ? t("section.sessions") : t("section.workspaces") }),
-      wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.searchSlot, searchExpanded && WorkspaceBrowser_default.searchSlotExpanded), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.root, !wide && WorkspaceBrowser_default.rail), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.sectionHeader, wide && searchSpacingMotionEnabled && WorkspaceBrowser_default.searchSpacingMotion), "data-sidebar-workspace-header": "", children: [
+      wide && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: clsx_default(WorkspaceBrowser_default.sectionLabel, WorkspaceBrowser_default.wide, searchExpanded && WorkspaceBrowser_default.sectionLabelHidden), children: groupBy === "flat" ? t("section.sessions") : t("section.workspaces") }),
+      wide && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: clsx_default(WorkspaceBrowser_default.searchSlot, searchExpanded && WorkspaceBrowser_default.searchSlotExpanded), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
         "div",
         {
           ref: searchRoot,
@@ -4571,7 +4765,7 @@ function WorkspaceBrowser({
             focusSearch();
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, side: "bottom", delayMs: 500, disabled: searchExpanded, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, side: "bottom", delayMs: 500, disabled: searchExpanded, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "button",
               {
                 type: "button",
@@ -4582,10 +4776,10 @@ function WorkspaceBrowser({
                 onClick: () => {
                   requestSearch();
                 },
-                children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSearchOutlineRegular, { size: searchExpanded ? 11 : 14 })
+                children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconSearchOutlineRegular, { size: searchExpanded ? 11 : 14 })
               }
             ) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "input",
               {
                 ref: searchInput,
@@ -4605,7 +4799,7 @@ function WorkspaceBrowser({
                 }
               }
             ),
-            searchExpanded && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            searchExpanded && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "button",
               {
                 type: "button",
@@ -4616,14 +4810,14 @@ function WorkspaceBrowser({
                   setQuery("");
                   changeSearchExpanded(false);
                 },
-                children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconCloseFillRegular, {})
+                children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconCloseFillRegular, {})
               }
             )
           ]
         }
       ) }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.headerActions, wide && searchExpanded && WorkspaceBrowser_default.headerActionsHidden), children: [
-        wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: clsx_default(WorkspaceBrowser_default.headerActions, wide && searchExpanded && WorkspaceBrowser_default.headerActionsHidden), children: [
+        wide && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           ViewOptionsMenu,
           {
             groupBy,
@@ -4636,7 +4830,7 @@ function WorkspaceBrowser({
             t
           }
         ),
-        directoryFlowAvailable && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("workspace.add"), shortcutKeys: addShortcut?.keys, side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        directoryFlowAvailable && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.Tooltip, { label: t("workspace.add"), shortcutKeys: addShortcut?.keys, side: "bottom", delayMs: 500, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           "button",
           {
             ref: wsPlusRef,
@@ -4647,11 +4841,19 @@ function WorkspaceBrowser({
             onClick: () => {
               requestAddWorkspace();
             },
-            children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconProjectAddOutlineRegular, { size: wide ? 16 : 18 })
+            children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconProjectAddOutlineRegular, { size: wide ? 16 : 18 })
           }
         ) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      headerActions > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+        "div",
+        {
+          className: clsx_default(WorkspaceBrowser_default.headerActions, WorkspaceBrowser_default.headerActionList, searchExpanded && WorkspaceBrowser_default.headerActionsHidden),
+          style: { "--workspace-header-action-count": headerActions },
+          children: renderSlot("sidebar.workspaces.header.action", { busy: shortcutState.directoryBusy, addWorkspace })
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
         WorkspacePickFlow,
         {
           t,
@@ -4662,6 +4864,7 @@ function WorkspaceBrowser({
           useDirectoryFlow,
           renderDirectoryFlow,
           addOnly: true,
+          ref: pickFlow,
           onBusyChange: setDirectoryBusy,
           side: "right",
           onPick: pickWorkspace,
@@ -4669,7 +4872,7 @@ function WorkspaceBrowser({
         }
       )
     ] }),
-    !wide && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: WorkspaceBrowser_default.search, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    !wide && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: WorkspaceBrowser_default.search, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.Tooltip, { label: t("search"), shortcutKeys: searchShortcut?.keys, portal: true, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       "button",
       {
         type: "button",
@@ -4679,91 +4882,104 @@ function WorkspaceBrowser({
         onClick: () => {
           requestSearch();
         },
-        children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(import_client4.IconSearchOutlineRegular, { size: 18 })
+        children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(import_client5.IconSearchOutlineRegular, { size: 18 })
       }
     ) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { ref: wide ? bindScrollerRef : void 0, className: WorkspaceBrowser_default.listArea, "data-sidebar-list-area": "", children: wide && (normalizedQuery !== "" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-      SearchResults,
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+      "div",
       {
-        usePanelInfo,
-        useSessionAccess,
-        useSessions,
-        useSessionStatus,
-        open: openSearchResult,
-        onUnarchive: onSessionUnarchive,
-        workspaces,
-        archivedSessionIds,
-        archivedFilter,
-        query: normalizedQuery,
-        remote: remoteSearch,
-        resultLimit: searchResultLimit,
-        t
+        ref: wide ? bindScrollerRef : void 0,
+        className: clsx_default(WorkspaceBrowser_default.listArea, collapsed && WorkspaceBrowser_default.collapsing),
+        "data-sidebar-list-area": "",
+        children: [
+          wide && normalizedQuery !== "" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            SearchResults,
+            {
+              usePanelInfo,
+              useSessionAccess,
+              useSessions,
+              useSessionStatus,
+              open: openSearchResult,
+              onUnarchive: onSessionUnarchive,
+              workspaces,
+              archivedSessionIds,
+              archivedFilter,
+              query: normalizedQuery,
+              remote: remoteSearch,
+              resultLimit: page.limit,
+              showMore,
+              renderSlot,
+              home,
+              t
+            }
+          ),
+          wide && normalizedQuery === "" && (groupBy === "flat" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            FlatList,
+            {
+              workOrder: orderBy === "work",
+              useSessionAccess,
+              usePanelInfo,
+              list,
+              sessionIds: orderedFlatSessionIds,
+              rowState,
+              onLeaveArchivedOnly: leaveArchivedOnly,
+              workspaceReady,
+              animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
+              useSessionStatus,
+              open: guardedOpen,
+              onSessionRenameRequest: requestSessionRename,
+              renderSlot,
+              renderFactorySlot,
+              useContextMenu,
+              useContextMenuOpener,
+              setSessionOrder: saveSessionOrder,
+              revealSessionId,
+              onSessionRevealed: acknowledgeSessionReveal,
+              home,
+              t
+            }
+          ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+            SessionTree,
+            {
+              workOrder: orderBy === "work",
+              useSessionAccess,
+              useWorkspaceAccess,
+              usePanelInfo,
+              list,
+              shortcuts,
+              useSessionStatus,
+              onSessionRenameRequest: requestSessionRename,
+              renderSlot,
+              renderFactorySlot,
+              useContextMenu,
+              useContextMenuOpener,
+              workspaces: orderedWorkspaces,
+              ungroupedSessionIds: orderedUngroupedSessionIds,
+              workspaceReady,
+              nestWorkspaces: groupBy === "workspace-tree",
+              animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
+              groupExpansion,
+              setGroupExpanded: actions.setGroupExpanded,
+              setSessionOrder: saveSessionOrder,
+              rowState,
+              onLeaveArchivedOnly: leaveArchivedOnly,
+              startSession,
+              open: guardedOpen,
+              insertWorkspaceBefore,
+              revealSessionId,
+              onSessionRevealed: acknowledgeSessionReveal,
+              home,
+              t
+            }
+          ))
+        ]
       }
-    ) : groupBy === "flat" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-      FlatList,
-      {
-        workOrder: orderBy === "work",
-        useSessionAccess,
-        usePanelInfo,
-        list,
-        sessionIds: orderedFlatSessionIds,
-        rowState,
-        onLeaveArchivedOnly: leaveArchivedOnly,
-        workspaceReady,
-        animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
-        useSessionStatus,
-        open: guardedOpen,
-        onSessionRenameRequest: requestSessionRename,
-        renderSlot,
-        renderFactorySlot,
-        useContextMenu,
-        useContextMenuOpener,
-        setSessionOrder: saveSessionOrder,
-        revealSessionId,
-        onSessionRevealed: acknowledgeSessionReveal,
-        home,
-        t
-      }
-    ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-      SessionTree,
-      {
-        workOrder: orderBy === "work",
-        useSessionAccess,
-        useWorkspaceAccess,
-        usePanelInfo,
-        list,
-        shortcuts,
-        useSessionStatus,
-        onSessionRenameRequest: requestSessionRename,
-        renderSlot,
-        renderFactorySlot,
-        useContextMenu,
-        useContextMenuOpener,
-        workspaces: orderedWorkspaces,
-        ungroupedSessionIds: orderedUngroupedSessionIds,
-        workspaceReady,
-        nestWorkspaces: groupBy === "workspace-tree",
-        animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
-        groupExpansion,
-        setGroupExpanded: actions.setGroupExpanded,
-        setSessionOrder: saveSessionOrder,
-        rowState,
-        onLeaveArchivedOnly: leaveArchivedOnly,
-        startSession,
-        open: guardedOpen,
-        insertWorkspaceBefore,
-        revealSessionId,
-        onSessionRevealed: acknowledgeSessionReveal,
-        home,
-        t
-      }
-    )) }),
-    workspaceActionRequest !== null && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    ),
+    workspaceActionRequest !== null && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       WorkspaceDialogs,
       {
         request: workspaceActionRequest,
         workspaces,
-        renameWorkspace,
         deleteWorkspace,
         settleWorkspaceAction,
         t
@@ -4774,10 +4990,10 @@ function WorkspaceBrowser({
 }
 
 // sidebar:./generated-sidebar-css
-var generated_sidebar_css_default = '/* src/vendor/workspace/rows/WorkspaceBrowser.module.css */\n.WorkspaceBrowser_root {\n  --workspace-toolbar-height: 36px;\n  --workspace-toolbar-gap: 0px;\n  position: relative;\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) {\n  flex: none;\n  max-height: 100cqh;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail):has(.WorkspaceBrowser_searchExpanded) {\n  height: 100cqh;\n}\n.WorkspaceBrowser_iconButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_iconButton:focus-visible,\n.WorkspaceBrowser_searchButton:focus-visible,\n.WorkspaceBrowser_clearButton:focus-visible {\n  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_iconButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_viewOptionsMenu {\n  min-width: 200px;\n}\n.WorkspaceBrowser_sectionHeader {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 4px;\n  height: var(--workspace-toolbar-height);\n  padding-left: var(--dsh-sidebar-row-padding);\n  margin-bottom: var(--workspace-toolbar-gap);\n  box-sizing: border-box;\n  border-radius: var(--dsw-radius-md);\n  overflow: hidden;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion {\n  transition:\n    margin-right 180ms var(--ds-ease-in-out),\n    padding-inline 180ms var(--ds-ease-in-out),\n    gap 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:not(:has(.WorkspaceBrowser_searchExpanded)) {\n  margin-right: -4px;\n  padding-right: 1px;\n}\n.WorkspaceBrowser_sectionLabel {\n  position: relative;\n  left: -1px;\n  flex: none;\n  max-width: 45%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  line-height: 20px;\n  opacity: 1;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    margin-right 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_sectionLabelHidden {\n  max-width: 0;\n  margin-right: -4px;\n  opacity: 0;\n  transform: translateX(-4px);\n  visibility: hidden;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_searchSlot {\n  flex: 1;\n  max-width: 28px;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  margin-left: auto;\n  padding-left: 0;\n  box-sizing: border-box;\n  transition: max-width 180ms var(--ds-ease-in-out), padding-left 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchSlotExpanded {\n  max-width: 100%;\n  padding-left: 0;\n}\n.WorkspaceBrowser_headerActions {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  max-width: 60px;\n  opacity: 1;\n  overflow: hidden;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_headerActionsHidden {\n  max-width: 0;\n  opacity: 0;\n  transform: translateX(4px);\n  visibility: hidden;\n  pointer-events: none;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_search {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 0;\n  width: 100%;\n  height: 28px;\n  margin: 0;\n  padding: 0;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  background: transparent;\n  cursor: text;\n  color: var(--dsw-alias-label-secondary);\n  overflow: hidden;\n  transition:\n    width 180ms var(--ds-ease-in-out),\n    padding 180ms var(--ds-ease-in-out),\n    border-color 180ms var(--ds-ease-in-out),\n    background-color 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:has(.WorkspaceBrowser_searchExpanded) {\n  margin-right: 0;\n  padding-inline: calc(var(--dsh-sidebar-paint-inset) + 1px);\n  gap: 0;\n}\n.WorkspaceBrowser_sectionHeader .WorkspaceBrowser_wide.WorkspaceBrowser_sectionLabelHidden {\n  margin-right: 0;\n}\n.WorkspaceBrowser_searchExpanded {\n  width: 100%;\n  height: 32px;\n  margin-inline: 0;\n  padding: 0 4px 0 0;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-md);\n  background: transparent;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_searchButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: inherit;\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton {\n  width: 28px;\n  height: 32px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n  .WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton:hover {\n    background: transparent;\n  }\n}\n.WorkspaceBrowser_searchInput {\n  flex: 1;\n  width: 0;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  opacity: 0;\n  pointer-events: none;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-primary);\n  transition: opacity 120ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchInput {\n  margin-left: -2px;\n  opacity: 1;\n  pointer-events: auto;\n}\n.WorkspaceBrowser_searchInput::placeholder {\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_clearButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_clearButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_sectionHeader {\n  gap: 0;\n  padding-left: 0;\n  margin-bottom: 12px;\n  justify-content: flex-start;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_headerActions {\n  max-width: none;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_iconButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_search {\n  width: 36px;\n  height: 36px;\n  padding: 0;\n  margin: 0 0 12px;\n  gap: 0;\n  border-radius: var(--dsw-radius-md);\n  border-color: transparent;\n  background: transparent;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_searchButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_rail .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_listArea {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: visible;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n  display: block;\n  margin-left: -4px;\n  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));\n  padding-left: 4px;\n  padding-right: calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width) - 2px);\n  overflow-x: hidden;\n  overflow-y: auto;\n  scrollbar-gutter: stable;\n}\n@container scroll-state(scrollable: bottom) {\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n    overflow-y: hidden;\n  }\n}\n.WorkspaceBrowser_treeBody {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  position: relative;\n}\n.WorkspaceBrowser_wide {\n  animation: WorkspaceBrowser_wide-in 200ms var(--ds-ease-in-out);\n}\n@keyframes WorkspaceBrowser_wide-in {\n  from {\n    opacity: 0;\n  }\n}\n.WorkspaceBrowser_list {\n  flex: 1;\n  min-height: 0;\n  overflow: visible;\n  padding-bottom: 16px;\n}\n.WorkspaceBrowser_flatList > * + *,\n.WorkspaceBrowser_searchTree > [role=treeitem] + [role=treeitem],\n.WorkspaceBrowser_groupSection > * + * {\n  margin-top: 2px;\n}\n.WorkspaceBrowser_searchStatus {\n  padding: 10px 12px;\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_skeletonRow {\n  display: flex;\n  align-items: flex-start;\n  gap: var(--dsh-sidebar-label-gap);\n  box-sizing: border-box;\n  min-height: 48px;\n  padding: 6px var(--dsh-sidebar-row-padding) 7px;\n}\n.WorkspaceBrowser_skeletonDot {\n  flex: none;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  corner-shape: round;\n}\n.WorkspaceBrowser_skeletonBars {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.WorkspaceBrowser_skeletonDot,\n.WorkspaceBrowser_skeletonBar {\n  background: var(--dsw-alias-bg-skeleton);\n  animation: WorkspaceBrowser_search-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite;\n}\n.WorkspaceBrowser_skeletonBar {\n  width: 65%;\n  height: 16px;\n  border-radius: var(--dsw-radius-xs);\n}\n.WorkspaceBrowser_skeletonBarWide {\n  width: 90%;\n  height: 13px;\n}\n@keyframes WorkspaceBrowser_search-skeleton {\n  0% {\n    opacity: 1;\n  }\n  40% {\n    opacity: 0.6;\n  }\n  80%, 100% {\n    opacity: 1;\n  }\n}\n.WorkspaceBrowser_groupSection {\n  position: relative;\n}\n.WorkspaceBrowser_groupSection + .WorkspaceBrowser_groupSection {\n  margin-top: 4px;\n}\n.WorkspaceBrowser_listTopDropIndicator,\n.WorkspaceBrowser_workspaceDropBefore::before,\n.WorkspaceBrowser_workspaceDropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: 0;\n  right: 0;\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.WorkspaceBrowser_listTopDropIndicator {\n  top: -8px;\n}\n.WorkspaceBrowser_listTopDropActive > .WorkspaceBrowser_workspaceDropBefore:first-child::before {\n  display: none;\n}\n.WorkspaceBrowser_workspaceDropBefore::before {\n  top: -8px;\n}\n.WorkspaceBrowser_workspaceDropAfter::after {\n  bottom: -8px;\n}\n.WorkspaceBrowser_sessionOverflowButton {\n  width: 100%;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0 var(--dsh-sidebar-row-padding) 0 calc(var(--dsh-sidebar-row-padding) + 16px + var(--dsh-sidebar-label-gap) + var(--dsh-workspace-indent, 0px));\n  background: transparent;\n  cursor: pointer;\n  text-align: left;\n  font-size: 12px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_groupSection > .WorkspaceBrowser_sessionOverflowButton {\n  margin-top: 0;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_sessionOverflowButton:hover {\n    background: transparent;\n    color: var(--dsw-alias-label-secondary);\n  }\n}\n.WorkspaceBrowser_empty {\n  padding: 16px 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n}\n.WorkspaceBrowser_emptyState {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 8px;\n  margin-top: 80px;\n  padding: 0 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n  line-height: 20px;\n}\n.WorkspaceBrowser_emptyState > svg {\n  margin-bottom: 4px;\n  color: var(--dsw-alias-label-caption);\n}\n.WorkspaceBrowser_emptyAction {\n  padding: 0;\n  border: none;\n  background: none;\n  cursor: pointer;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-link);\n}\n.WorkspaceBrowser_renameInput {\n  box-sizing: border-box;\n  width: 100%;\n  height: 44px;\n  padding: 7px 14px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-lg);\n  outline: none;\n  background: transparent;\n  font-size: 14px;\n  font-weight: 400;\n  line-height: 22px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_renameInput:disabled {\n  color: var(--dsw-alias-label-dimmed);\n}\n.WorkspaceBrowser_renameError {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteAction:not(:disabled) {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteStatus {\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_archiveActivity {\n  margin: 0 0 8px;\n  padding-left: 18px;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_archiveActivity li {\n  overflow-wrap: anywhere;\n}\n@media (pointer: coarse) {\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_renameInput {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .WorkspaceBrowser_wide {\n    animation: none;\n  }\n  .WorkspaceBrowser_skeletonDot,\n  .WorkspaceBrowser_skeletonBar {\n    animation: none;\n  }\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion,\n  .WorkspaceBrowser_search,\n  .WorkspaceBrowser_sectionLabel,\n  .WorkspaceBrowser_searchSlot,\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_headerActions {\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/rows/Rows.module.css */\n.Rows_projectRow,\n.Rows_sessionRow {\n  display: flex;\n  align-items: center;\n  gap: var(--dsh-sidebar-label-gap);\n  border-radius: var(--dsw-radius-md);\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background-clip: padding-box;\n  box-sizing: border-box;\n  padding: 0 8px;\n  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));\n  cursor: pointer;\n  -webkit-user-select: none;\n  user-select: none;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_sessionRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_dragPreview {\n  background: var(--dsw-specific-sidebar-fill);\n}\n.Rows_searchResultRow {\n  display: flex;\n  flex-direction: column;\n  align-items: stretch;\n  width: 100%;\n  min-height: 48px;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-lg);\n  padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background: transparent;\n  background-clip: padding-box;\n  cursor: pointer;\n  text-align: left;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_searchResultRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_searchResultRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_searchResultHeading {\n  display: flex;\n  align-items: center;\n  min-width: 0;\n}\n.Rows_searchResultTitle {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0 var(--dsh-sidebar-label-gap);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  line-height: 20px;\n}\n.Rows_searchResultMeta {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  margin-left: calc(16px + var(--dsh-sidebar-label-gap));\n}\n.Rows_searchResultWorkspace,\n.Rows_searchResultSnippet {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  line-height: 17px;\n}\n.Rows_searchResultWorkspace {\n  flex: none;\n  max-width: 40%;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_searchResultWorkspace:only-child {\n  max-width: 100%;\n}\n.Rows_searchResultSnippet {\n  flex: 1;\n  min-width: 0;\n  color: var(--dsw-alias-label-secondary);\n}\n.Rows_projectRow {\n  height: 32px;\n  align-items: center;\n  box-sizing: border-box;\n}\n.Rows_projectRow .Rows_rowActions {\n  height: 20px;\n}\n.Rows_sessionRow {\n  height: 32px;\n  gap: 0;\n}\n.Rows_sessionRow .Rows_title {\n  margin: 0 12px 0 var(--dsh-sidebar-label-gap);\n}\n.Rows_slot {\n  flex: none;\n  width: 16px;\n  height: 20px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_visuallyHidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip: rect(0 0 0 0);\n  white-space: nowrap;\n}\n.Rows_folderActive {\n  color: var(--dsw-alias-state-business-primary);\n}\n.Rows_projectRow .Rows_chevron {\n  display: none;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_chevron {\n    display: inline-flex;\n  }\n  .Rows_projectRow:hover .Rows_folder {\n    display: none;\n  }\n}\n.Rows_arrow {\n  transition: transform 150ms var(--ds-ease-in-out);\n}\n.Rows_arrowOpen {\n  transform: rotate(90deg);\n}\n.Rows_projectText {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.Rows_title {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  line-height: 20px;\n}\n.Rows_renameInput {\n  min-width: 0;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 0 2px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-sm);\n  background: var(--dsw-alias-button-elevated-fill);\n  color: inherit;\n  outline: none;\n}\n.Rows_sessionRow .Rows_title {\n  flex: 1;\n}\n.Rows_meta {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_time {\n  flex: none;\n  font-size: 10px;\n  line-height: 16px;\n  color: var(--dsw-alias-label-tertiary);\n  margin-inline-end: -1px;\n}\n.Rows_pinIndicator {\n  display: inline-flex;\n  flex: none;\n  width: 16px;\n  height: 20px;\n  align-items: center;\n  justify-content: center;\n  margin-left: 6px;\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_sessionRow.Rows_archived .Rows_title,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultTitle,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultWorkspace,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultSnippet {\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_dot {\n  flex: none;\n}\n.Rows_rowActions {\n  flex: none;\n  display: none;\n  align-items: center;\n  gap: 12px;\n}\n.Rows_sessionRow .Rows_rowActions {\n  margin-left: 1px;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_rowActions,\n  .Rows_searchResultRow:hover .Rows_rowActions {\n    display: inline-flex;\n  }\n}\n.Rows_projectRow.Rows_menuOpen .Rows_rowActions {\n  display: inline-flex;\n}\n.Rows_rowQuickActions {\n  display: contents;\n}\n.Rows_searchResultHeading .Rows_rowActions {\n  margin-left: auto;\n}\n.Rows_rowResting {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_rowResting .Rows_pinIndicator {\n  margin-left: 0;\n}\n@media (hover: hover) {\n  .Rows_sessionRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n  .Rows_sessionRow:hover .Rows_rowActions,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowActions,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow:hover .Rows_rowResting,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowResting,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowResting {\n    display: none;\n  }\n  .Rows_sessionRow:hover .Rows_title,\n  .Rows_sessionRow.Rows_menuOpen .Rows_title {\n    text-overflow: clip;\n  }\n}\n@media (hover: none) {\n  .Rows_projectRow .Rows_rowActions,\n  .Rows_searchResultRow .Rows_rowActions,\n  .Rows_sessionRow .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow .Rows_timestamp,\n  .Rows_sessionRow:has(.Rows_pinnedAction) .Rows_pinIndicator,\n  .Rows_projectRow[aria-expanded=false] .Rows_rowActions {\n    display: none;\n  }\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > *,\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > [data-slot-item] > * {\n    display: var(--workspace-touch-action-display, none);\n  }\n  .Rows_sessionRow .Rows_pinnedAction {\n    --workspace-touch-action-display: inline-flex;\n    order: -1;\n  }\n}\n.Rows_projectRow.Rows_menuOpen,\n.Rows_sessionRow.Rows_menuOpen {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_sessionRow.Rows_dropBefore,\n.Rows_sessionRow.Rows_dropAfter {\n  position: relative;\n}\n.Rows_sessionRow.Rows_dropBefore::before,\n.Rows_sessionRow.Rows_dropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: calc(-1 * var(--dsh-sidebar-paint-inset));\n  right: calc(4px - var(--dsh-sidebar-paint-inset));\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.Rows_sessionRow.Rows_dropBefore::before {\n  top: -7px;\n}\n.Rows_sessionRow.Rows_dropAfter::after {\n  bottom: -7px;\n}\n.Rows_hoverContent {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.Rows_hoverTitle {\n  font-size: 14px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-primary);\n  overflow-wrap: break-word;\n}\n.Rows_hoverPath {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n  word-break: break-all;\n}\n.Rows_hoverTime {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n}\n.Rows_hoverStatus {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-tertiary);\n}\n.Rows_hoverArchived svg {\n  flex-shrink: 0;\n  margin: 0 -4px;\n}\n.Rows_iconButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  margin: -4px;\n  border: none;\n  border-radius: var(--dsw-radius-xs);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_iconButton > svg {\n  width: 14px;\n  height: 14px;\n}\n.Rows_iconButton:focus-visible {\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .Rows_iconButton:hover {\n    color: var(--dsw-alias-label-primary);\n  }\n}\n.Rows_chevron {\n  color: var(--dsw-alias-label-caption);\n}\n@media (prefers-reduced-motion: reduce) {\n  .Rows_arrow {\n    animation: none;\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/WorkspacePicker.module.css */\n.WorkspacePicker_modalAction {\n  min-width: 72px;\n}\n.WorkspacePicker_modalError,\n.WorkspacePicker_menuStatus {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n}\n.WorkspacePicker_modalError {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspacePicker_menuStatus,\n.WorkspacePicker_pathSuffix {\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspacePicker_disambiguated {\n  display: flex;\n  gap: 4px;\n  min-width: 0;\n}\n.WorkspacePicker_title,\n.WorkspacePicker_pathSuffix {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.WorkspacePicker_pathSuffix {\n  flex: none;\n  max-width: 75%;\n}\n';
+var generated_sidebar_css_default = '/* src/vendor/workspace/rows/WorkspaceBrowser.module.css */\n.WorkspaceBrowser_root {\n  --workspace-toolbar-height: 36px;\n  --workspace-toolbar-gap: 0px;\n  position: relative;\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) {\n  flex: none;\n  max-height: 100cqh;\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail):has(.WorkspaceBrowser_searchExpanded) {\n  height: 100cqh;\n}\n.WorkspaceBrowser_iconButton,\n.WorkspaceBrowser_headerActionList button {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_iconButton:focus-visible,\n.WorkspaceBrowser_headerActionList button:focus-visible,\n.WorkspaceBrowser_searchButton:focus-visible,\n.WorkspaceBrowser_clearButton:focus-visible {\n  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_iconButton:hover,\n  .WorkspaceBrowser_headerActionList button:hover:not(:disabled) {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_viewOptionsMenu {\n  min-width: 200px;\n}\n.WorkspaceBrowser_sectionHeader {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 4px;\n  height: var(--workspace-toolbar-height);\n  padding-left: var(--dsh-sidebar-row-padding);\n  margin-bottom: var(--workspace-toolbar-gap);\n  box-sizing: border-box;\n  border-radius: var(--dsw-radius-md);\n  overflow: hidden;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion {\n  transition:\n    margin-right 180ms var(--ds-ease-in-out),\n    padding-inline 180ms var(--ds-ease-in-out),\n    gap 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:not(:has(.WorkspaceBrowser_searchExpanded)) {\n  margin-right: -4px;\n  padding-right: 1px;\n}\n.WorkspaceBrowser_sectionLabel {\n  position: relative;\n  left: -1px;\n  flex: none;\n  max-width: 45%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  line-height: 20px;\n  opacity: 1;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    margin-right 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_sectionLabelHidden {\n  max-width: 0;\n  margin-right: -4px;\n  opacity: 0;\n  transform: translateX(-4px);\n  visibility: hidden;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_searchSlot {\n  flex: 1;\n  max-width: 28px;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  margin-left: auto;\n  padding-left: 0;\n  box-sizing: border-box;\n  transition: max-width 180ms var(--ds-ease-in-out), padding-left 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchSlotExpanded {\n  max-width: 100%;\n  padding-left: 0;\n}\n.WorkspaceBrowser_headerActions {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  max-width: 60px;\n  opacity: 1;\n  overflow: hidden;\n  visibility: visible;\n  transition:\n    max-width 180ms var(--ds-ease-in-out),\n    opacity 120ms var(--ds-ease-in-out),\n    transform 180ms var(--ds-ease-in-out),\n    visibility 0s linear;\n}\n.WorkspaceBrowser_headerActionList {\n  display: none;\n  max-width: calc(var(--workspace-header-action-count) * 32px - 4px);\n}\n.WorkspaceBrowser_headerActionList:has([data-slot-item]:not(:empty)) {\n  display: flex;\n}\n.WorkspaceBrowser_sectionLabel:has(~ .WorkspaceBrowser_headerActionList [data-slot-item]:not(:empty)) {\n  flex-shrink: 1;\n  text-overflow: ellipsis;\n}\n.WorkspaceBrowser_searchSlot:has(~ .WorkspaceBrowser_headerActionList [data-slot-item]:not(:empty)) {\n  min-width: 28px;\n}\n.WorkspaceBrowser_headerActionsHidden {\n  max-width: 0;\n  opacity: 0;\n  transform: translateX(4px);\n  visibility: hidden;\n  pointer-events: none;\n  transition-delay:\n    0s,\n    0s,\n    0s,\n    180ms;\n}\n.WorkspaceBrowser_search {\n  flex: none;\n  display: flex;\n  align-items: center;\n  gap: 0;\n  width: 100%;\n  height: 28px;\n  margin: 0;\n  padding: 0;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  background: transparent;\n  cursor: text;\n  color: var(--dsw-alias-label-secondary);\n  overflow: hidden;\n  transition:\n    width 180ms var(--ds-ease-in-out),\n    padding 180ms var(--ds-ease-in-out),\n    border-color 180ms var(--ds-ease-in-out),\n    background-color 180ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader:has(.WorkspaceBrowser_searchExpanded) {\n  margin-right: 0;\n  padding-inline: calc(var(--dsh-sidebar-paint-inset) + 1px);\n  gap: 0;\n}\n.WorkspaceBrowser_sectionHeader .WorkspaceBrowser_wide.WorkspaceBrowser_sectionLabelHidden {\n  margin-right: 0;\n}\n.WorkspaceBrowser_searchExpanded {\n  width: 100%;\n  height: 32px;\n  margin-inline: 0;\n  padding: 0 4px 0 0;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-md);\n  background: transparent;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_searchButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: inherit;\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton {\n  width: 28px;\n  height: 32px;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n  .WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchButton:hover {\n    background: transparent;\n  }\n}\n.WorkspaceBrowser_searchInput {\n  flex: 1;\n  width: 0;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  opacity: 0;\n  pointer-events: none;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-primary);\n  transition: opacity 120ms var(--ds-ease-in-out);\n}\n.WorkspaceBrowser_searchExpanded .WorkspaceBrowser_searchInput {\n  margin-left: -2px;\n  opacity: 1;\n  pointer-events: auto;\n}\n.WorkspaceBrowser_searchInput::placeholder {\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_clearButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-secondary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_clearButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_sectionHeader {\n  gap: 0;\n  padding-left: 0;\n  margin-bottom: 12px;\n  justify-content: flex-start;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_headerActions {\n  max-width: none;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_iconButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_search {\n  width: 36px;\n  height: 36px;\n  padding: 0;\n  margin: 0 0 12px;\n  gap: 0;\n  border-radius: var(--dsw-radius-md);\n  border-color: transparent;\n  background: transparent;\n}\n.WorkspaceBrowser_rail .WorkspaceBrowser_searchButton {\n  width: 36px;\n  height: 36px;\n  border-radius: var(--dsw-radius-md);\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_rail .WorkspaceBrowser_searchButton:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_listArea {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: visible;\n}\n.WorkspaceBrowser_listArea[data-sidebar-scrollbar-quiet] {\n  --dsh-scrollbar-thumb: transparent;\n  --dsh-scrollbar-thumb-hover: transparent;\n  transition: --dsh-scrollbar-thumb 200ms linear 500ms, --dsh-scrollbar-thumb-hover 200ms linear 500ms;\n}\n.WorkspaceBrowser_listArea.WorkspaceBrowser_collapsing[data-sidebar-scrollbar-quiet] {\n  transition: none;\n}\n@media (prefers-reduced-motion: reduce) {\n  .WorkspaceBrowser_listArea[data-sidebar-scrollbar-quiet] {\n    transition-duration: 0s;\n  }\n}\n.WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n  display: block;\n  margin-left: -4px;\n  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));\n  padding-left: 4px;\n  padding-right: calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width) - 2px);\n  overflow-x: hidden;\n  overflow-y: auto;\n  scrollbar-gutter: stable;\n}\n@container scroll-state(scrollable: bottom) {\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_listArea {\n    overflow-y: hidden;\n  }\n}\n.WorkspaceBrowser_treeBody {\n  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);\n  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  position: relative;\n}\n.WorkspaceBrowser_wide {\n  animation: WorkspaceBrowser_wide-in 200ms var(--ds-ease-in-out);\n}\n@keyframes WorkspaceBrowser_wide-in {\n  from {\n    opacity: 0;\n  }\n}\n.WorkspaceBrowser_list {\n  flex: 1;\n  min-height: 0;\n  overflow: visible;\n  padding-bottom: 16px;\n}\n.WorkspaceBrowser_flatList > *,\n.WorkspaceBrowser_searchTree > [role=treeitem] + [role=treeitem],\n.WorkspaceBrowser_groupSection > * {\n  margin-top: 2px;\n}\n.WorkspaceBrowser_flatList > :where(:first-child),\n.WorkspaceBrowser_groupSection > :where(:first-child) {\n  margin-top: 0;\n}\n.WorkspaceBrowser_searchTail,\n.WorkspaceBrowser_searchMore {\n  overflow-anchor: none;\n}\n.WorkspaceBrowser_searchMore {\n  display: block;\n  width: 100%;\n  padding: 0;\n  border: 0;\n  border-radius: var(--dsw-radius-lg);\n  background: transparent;\n  cursor: pointer;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_searchMore:hover {\n    background: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.WorkspaceBrowser_skeletonRow {\n  display: flex;\n  align-items: flex-start;\n  gap: var(--dsh-sidebar-label-gap);\n  box-sizing: border-box;\n  min-height: 48px;\n  padding: 6px var(--dsh-sidebar-row-padding) 7px;\n}\n.WorkspaceBrowser_skeletonDot {\n  flex: none;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  corner-shape: round;\n}\n.WorkspaceBrowser_skeletonBars {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.WorkspaceBrowser_skeletonDot,\n.WorkspaceBrowser_skeletonBar {\n  background: var(--dsw-alias-bg-skeleton);\n}\n.WorkspaceBrowser_skeletonPulse {\n  display: block;\n  animation: WorkspaceBrowser_search-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite;\n}\n.WorkspaceBrowser_skeletonBar {\n  width: 65%;\n  height: 16px;\n  border-radius: var(--dsw-radius-xs);\n}\n.WorkspaceBrowser_skeletonBarWide {\n  width: 90%;\n  height: 13px;\n}\n@keyframes WorkspaceBrowser_search-skeleton {\n  0% {\n    opacity: 1;\n  }\n  40% {\n    opacity: 0.6;\n  }\n  80%, 100% {\n    opacity: 1;\n  }\n}\n.WorkspaceBrowser_groupSection {\n  position: relative;\n}\n.WorkspaceBrowser_groupSection + .WorkspaceBrowser_groupSection {\n  margin-top: 4px;\n}\n.WorkspaceBrowser_listTopDropIndicator,\n.WorkspaceBrowser_workspaceDropBefore::before,\n.WorkspaceBrowser_workspaceDropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: 0;\n  right: 0;\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.WorkspaceBrowser_listTopDropIndicator {\n  top: -8px;\n}\n.WorkspaceBrowser_listTopDropActive > .WorkspaceBrowser_workspaceDropBefore:first-child::before {\n  display: none;\n}\n.WorkspaceBrowser_workspaceDropBefore::before {\n  top: -8px;\n}\n.WorkspaceBrowser_workspaceDropAfter::after {\n  bottom: -8px;\n}\n.WorkspaceBrowser_sessionOverflowButton {\n  width: 100%;\n  height: 28px;\n  border: none;\n  border-radius: var(--dsw-radius-sm);\n  padding: 0 var(--dsh-sidebar-row-padding) 0 calc(var(--dsh-sidebar-row-padding) + 16px + var(--dsh-sidebar-label-gap) + var(--dsh-workspace-indent, 0px));\n  background: transparent;\n  cursor: pointer;\n  text-align: left;\n  font-size: 12px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.WorkspaceBrowser_groupSection > .WorkspaceBrowser_sessionOverflowButton {\n  margin-top: 0;\n}\n@media (hover: hover) {\n  .WorkspaceBrowser_sessionOverflowButton:hover {\n    background: transparent;\n    color: var(--dsw-alias-label-secondary);\n  }\n}\n.WorkspaceBrowser_empty {\n  padding: 16px 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n}\n.WorkspaceBrowser_emptyState {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 8px;\n  margin-top: 80px;\n  padding: 0 12px;\n  color: var(--dsw-alias-label-tertiary);\n  font-size: 13px;\n  line-height: 20px;\n}\n.WorkspaceBrowser_emptyState > svg {\n  margin-bottom: 4px;\n  color: var(--dsw-alias-label-caption);\n}\n.WorkspaceBrowser_emptyAction {\n  padding: 0;\n  border: none;\n  background: none;\n  cursor: pointer;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-link);\n}\n.WorkspaceBrowser_renameInput {\n  box-sizing: border-box;\n  width: 100%;\n  height: 44px;\n  padding: 7px 14px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-lg);\n  outline: none;\n  background: transparent;\n  font-size: 14px;\n  font-weight: 400;\n  line-height: 22px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_renameInput:disabled {\n  color: var(--dsw-alias-label-dimmed);\n}\n.WorkspaceBrowser_renameError {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteAction:not(:disabled) {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspaceBrowser_deleteStatus {\n  font-size: 12px;\n  line-height: 18px;\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspaceBrowser_archiveActivity {\n  margin: 0 0 8px;\n  padding-left: 18px;\n  font-size: 13px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-primary);\n}\n.WorkspaceBrowser_archiveActivity li {\n  overflow-wrap: anywhere;\n}\n@media (pointer: coarse) {\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_renameInput {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .WorkspaceBrowser_wide {\n    animation: none;\n  }\n  .WorkspaceBrowser_skeletonPulse {\n    animation: none;\n  }\n  .WorkspaceBrowser_root:not(.WorkspaceBrowser_rail) .WorkspaceBrowser_sectionHeader.WorkspaceBrowser_searchSpacingMotion,\n  .WorkspaceBrowser_search,\n  .WorkspaceBrowser_sectionLabel,\n  .WorkspaceBrowser_searchSlot,\n  .WorkspaceBrowser_searchInput,\n  .WorkspaceBrowser_headerActions {\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/rows/Rows.module.css */\n.Rows_projectRow,\n.Rows_sessionRow {\n  display: flex;\n  align-items: center;\n  gap: var(--dsh-sidebar-label-gap);\n  border-radius: var(--dsw-radius-md);\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background-clip: padding-box;\n  box-sizing: border-box;\n  padding: 0 8px;\n  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));\n  cursor: pointer;\n  -webkit-user-select: none;\n  user-select: none;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_sessionRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_dragPreview {\n  background: var(--dsw-specific-sidebar-fill);\n}\n.Rows_searchResultRow {\n  display: flex;\n  flex-direction: column;\n  align-items: stretch;\n  gap: 2px;\n  width: 100%;\n  min-height: 48px;\n  box-sizing: border-box;\n  border: none;\n  border-radius: var(--dsw-radius-lg);\n  padding: 6px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));\n  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;\n  background: transparent;\n  background-clip: padding-box;\n  cursor: pointer;\n  text-align: left;\n  color: var(--dsw-alias-label-primary);\n}\n@media (hover: hover) {\n  .Rows_searchResultRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n}\n.Rows_searchResultRow.Rows_selected {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_searchResultHeading {\n  display: flex;\n  align-items: center;\n  min-width: 0;\n}\n.Rows_searchResultTitle {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0 var(--dsh-sidebar-label-gap);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  font-weight: 400;\n  line-height: 20px;\n}\n.Rows_searchResultMeta {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  line-clamp: 2;\n  min-width: 0;\n  margin-left: calc(16px + var(--dsh-sidebar-label-gap));\n  overflow: hidden;\n  overflow-wrap: anywhere;\n  font-size: 12px;\n  line-height: 17px;\n}\n.Rows_searchResultWorkspace {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_searchResultSnippet {\n  color: var(--dsw-alias-label-secondary);\n  word-break: break-all;\n}\n.Rows_searchHighlight {\n  background: transparent;\n  color: color-mix(in srgb, var(--dsw-alias-label-primary) 80%, var(--dsw-alias-state-warn-secondary));\n  font: inherit;\n  font-weight: 500;\n  text-decoration: underline color-mix(in srgb, var(--dsw-alias-state-warn-primary) 24%, var(--dsw-alias-state-warn-tertiary)) 1.1em;\n  text-decoration-skip-ink: none;\n  text-underline-offset: -0.92em;\n}\n.Rows_projectRow {\n  height: 32px;\n  align-items: center;\n  box-sizing: border-box;\n}\n.Rows_projectRow .Rows_rowActions {\n  height: 20px;\n}\n.Rows_sessionRow {\n  height: 32px;\n  gap: 0;\n}\n.Rows_sessionRow .Rows_title {\n  margin: 0 12px 0 var(--dsh-sidebar-label-gap);\n}\n.Rows_slot {\n  flex: none;\n  width: 16px;\n  height: 20px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_visuallyHidden {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip: rect(0 0 0 0);\n  white-space: nowrap;\n}\n.Rows_folderActive {\n  color: var(--dsw-alias-state-business-primary);\n}\n.Rows_projectRow .Rows_chevron {\n  display: none;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_chevron {\n    display: inline-flex;\n  }\n  .Rows_projectRow:hover .Rows_folder {\n    display: none;\n  }\n}\n.Rows_arrow {\n  transition: transform 150ms var(--ds-ease-in-out);\n}\n.Rows_arrowOpen {\n  transform: rotate(90deg);\n}\n.Rows_projectText {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.Rows_title {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 14px;\n  line-height: 20px;\n}\n.Rows_renameInput {\n  min-width: 0;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 0 2px;\n  border: 0.5px solid var(--dsw-alias-border-l4);\n  border-radius: var(--dsw-radius-sm);\n  background: var(--dsw-alias-button-elevated-fill);\n  color: inherit;\n  outline: none;\n}\n.Rows_sessionRow .Rows_title {\n  flex: 1;\n}\n.Rows_meta {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_time {\n  flex: none;\n  font-size: 10px;\n  line-height: 16px;\n  color: var(--dsw-alias-label-tertiary);\n  margin-inline-end: -1px;\n}\n.Rows_pinIndicator {\n  display: inline-flex;\n  flex: none;\n  width: 16px;\n  height: 20px;\n  align-items: center;\n  justify-content: center;\n  margin-left: 6px;\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_sessionRow.Rows_archived .Rows_title,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultTitle,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultWorkspace,\n.Rows_searchResultRow.Rows_archived .Rows_searchResultSnippet {\n  color: var(--dsw-alias-label-caption);\n}\n.Rows_dot {\n  flex: none;\n}\n.Rows_rowActions {\n  flex: none;\n  display: none;\n  align-items: center;\n  gap: 12px;\n}\n.Rows_sessionRow .Rows_rowActions {\n  margin-left: 1px;\n}\n@media (hover: hover) {\n  .Rows_projectRow:hover .Rows_rowActions,\n  .Rows_searchResultRow:hover .Rows_rowActions {\n    display: inline-flex;\n  }\n}\n.Rows_projectRow.Rows_menuOpen .Rows_rowActions {\n  display: inline-flex;\n}\n.Rows_rowQuickActions {\n  display: contents;\n}\n.Rows_searchResultHeading .Rows_rowActions {\n  margin-left: auto;\n}\n.Rows_rowResting {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_rowResting .Rows_pinIndicator {\n  margin-left: 0;\n}\n@media (hover: hover) {\n  .Rows_sessionRow:hover {\n    background-color: var(--dsw-alias-interactive-bg-hover);\n  }\n  .Rows_sessionRow:hover .Rows_rowActions,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowActions,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow:hover .Rows_rowResting,\n  .Rows_sessionRow.Rows_menuOpen .Rows_rowResting,\n  html[data-input-modality=keyboard] .Rows_sessionRow:focus-within .Rows_rowResting {\n    display: none;\n  }\n  .Rows_sessionRow:hover .Rows_title,\n  .Rows_sessionRow.Rows_menuOpen .Rows_title {\n    text-overflow: clip;\n  }\n}\n@media (hover: none) {\n  .Rows_projectRow .Rows_rowActions,\n  .Rows_searchResultRow .Rows_rowActions,\n  .Rows_sessionRow .Rows_rowActions {\n    display: inline-flex;\n  }\n  .Rows_sessionRow .Rows_timestamp,\n  .Rows_sessionRow:has(.Rows_pinnedAction) .Rows_pinIndicator,\n  .Rows_projectRow[aria-expanded=false] .Rows_rowActions {\n    display: none;\n  }\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > *,\n  .Rows_sessionRow .Rows_rowQuickActions > [data-slot] > [data-slot-item] > * {\n    display: var(--workspace-touch-action-display, none);\n  }\n  .Rows_sessionRow .Rows_pinnedAction {\n    --workspace-touch-action-display: inline-flex;\n    order: -1;\n  }\n}\n.Rows_projectRow.Rows_menuOpen,\n.Rows_sessionRow.Rows_menuOpen {\n  background-color: var(--dsw-alias-interactive-bg-hover);\n}\n.Rows_sessionRow.Rows_dropBefore,\n.Rows_sessionRow.Rows_dropAfter {\n  position: relative;\n}\n.Rows_sessionRow.Rows_dropBefore::before,\n.Rows_sessionRow.Rows_dropAfter::after {\n  content: "";\n  position: absolute;\n  z-index: 1;\n  left: calc(-1 * var(--dsh-sidebar-paint-inset));\n  right: calc(4px - var(--dsh-sidebar-paint-inset));\n  height: 12px;\n  background:\n    linear-gradient(\n      55deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 0 / 5px 7px no-repeat,\n    linear-gradient(\n      125deg,\n      transparent calc(50% - 1px),\n      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),\n      transparent calc(50% + 1px)) 0 5px / 5px 7px no-repeat,\n    linear-gradient(var(--dsw-alias-state-business-primary) 0 0) 4px 5px / calc(100% - 4px) 2px no-repeat;\n  pointer-events: none;\n}\n.Rows_sessionRow.Rows_dropBefore::before {\n  top: -7px;\n}\n.Rows_sessionRow.Rows_dropAfter::after {\n  bottom: -7px;\n}\n.Rows_hoverContent {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.Rows_hoverTitle {\n  font-size: 14px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-primary);\n  overflow-wrap: break-word;\n}\n.Rows_hoverPath {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n  word-break: break-all;\n}\n.Rows_hoverTime {\n  font-size: 12px;\n  line-height: 16px;\n  color: var(--dsw-alias-hovercard-label-secondary);\n}\n.Rows_hoverStatus {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  line-height: 20px;\n  color: var(--dsw-alias-hovercard-label-tertiary);\n}\n.Rows_hoverArchived svg {\n  flex-shrink: 0;\n  margin: 0 -4px;\n}\n.Rows_iconButton {\n  flex: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  margin: -4px;\n  border: none;\n  border-radius: var(--dsw-radius-xs);\n  padding: 0;\n  background: transparent;\n  cursor: pointer;\n  color: var(--dsw-alias-label-tertiary);\n}\n.Rows_iconButton > svg {\n  width: 14px;\n  height: 14px;\n}\n.Rows_iconButton:focus-visible {\n  outline-offset: -2px;\n}\n@media (hover: hover) {\n  .Rows_iconButton:hover {\n    color: var(--dsw-alias-label-primary);\n  }\n}\n.Rows_chevron {\n  color: var(--dsw-alias-label-caption);\n}\n@media (prefers-reduced-motion: reduce) {\n  .Rows_arrow {\n    animation: none;\n    transition: none;\n  }\n}\n\n/* src/vendor/workspace/WorkspacePicker.module.css */\n.WorkspacePicker_modalAction {\n  min-width: 72px;\n}\n.WorkspacePicker_modalError,\n.WorkspacePicker_menuStatus {\n  margin-top: 8px;\n  font-size: 12px;\n  line-height: 18px;\n}\n.WorkspacePicker_modalError {\n  color: var(--dsw-alias-state-error-primary);\n}\n.WorkspacePicker_menuStatus,\n.WorkspacePicker_pathSuffix {\n  color: var(--dsw-alias-label-secondary);\n}\n.WorkspacePicker_disambiguated {\n  display: flex;\n  gap: 4px;\n  min-width: 0;\n}\n.WorkspacePicker_title,\n.WorkspacePicker_pathSuffix {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.WorkspacePicker_pathSuffix {\n  flex: none;\n  max-width: 75%;\n}\n';
 
 // src/client.tsx
-var import_jsx_runtime5 = require("react/jsx-runtime");
+var import_jsx_runtime6 = require("react/jsx-runtime");
 var namespace = "recentWorkSort";
 var preferenceKey = "dsh-recent-work-sort.order.v1";
 var labels = {
@@ -4819,18 +5035,18 @@ function RecentWorkBrowser(props) {
     } catch {
     }
   }, []);
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("style", { children: generated_sidebar_css_default }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(WorkspaceBrowser, { ...props, workOrderEnabled, setWorkOrderEnabled })
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("style", { children: generated_sidebar_css_default }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(WorkspaceBrowser, { ...props, workOrderEnabled, setWorkOrderEnabled })
   ] });
 }
-var inject = ["slots", "locale", "remote", "remote.pluginInventory"];
+var inject = ["slots", "locale", "remote", "remote:pluginInventory"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(namespace, labels), "recent work sort: translations");
   const t = ctx.locale.bind(namespace);
   ctx.effect(() => watchHostReady(ctx, () => attachSidebar(ctx.slots, (Official) => {
     return function RecentWorkSidebar(props) {
-      return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(SidebarFallback, { fallback: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Official, { ...props }), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(RecentWorkBrowser, { ...props, recentWorkLabel: t("recentWork") }) });
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(SidebarFallback, { fallback: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Official, { ...props }), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(RecentWorkBrowser, { ...props, recentWorkLabel: t("recentWork") }) });
     };
   })), "recent work sort: sidebar");
 }
